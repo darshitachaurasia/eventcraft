@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcrypt";
+import jwt from "jsonwebtoken";
 import request from "supertest";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { PrismaClient } from "../prisma/generated/client.ts";
@@ -36,6 +37,8 @@ afterAll(async () => {
 const emailFor = (label: string) => `${prefix}-${label}@example.test`;
 const register = (email: string) =>
   request(app).post("/api/auth/register").send({ email, password });
+const login = (email: string, suppliedPassword = password) =>
+  request(app).post("/api/auth/login").send({ email, password: suppliedPassword });
 
 it("registers a normalized account, persists a bcrypt hash and returns only public fields", async () => {
   const email = emailFor("register");
@@ -81,4 +84,41 @@ it.each([
 ])("rejects %s", async (_case, payload) => {
   const response = await request(app).post("/api/auth/register").send(payload);
   expect(response.status).toBe(400);
+});
+
+it("logs in using a normalized email and issues a 15-minute bearer token", async () => {
+  const email = emailFor("login");
+  const registration = await register(email).expect(201);
+  const response = await login(` ${email.toUpperCase()} `);
+
+  expect(response.status).toBe(200);
+  expect(response.headers["cache-control"]).toBe("no-store");
+  expect(response.body).toEqual({
+    user: registration.body.user,
+    accessToken: expect.any(String),
+    tokenType: "Bearer",
+    expiresIn: 900,
+  });
+  const claims = jwt.verify(response.body.accessToken, jwtKey, {
+    algorithms: ["HS256"],
+    issuer: "eventcraft",
+    audience: "eventcraft-api",
+  });
+  expect(claims).toMatchObject({ sub: registration.body.user.id });
+  if (typeof claims === "string") throw new Error("Expected object claims");
+  expect(claims.exp).toBe((claims.iat ?? 0) + 900);
+});
+
+it("uses the same invalid-login response for an unknown email and an incorrect password", async () => {
+  const email = emailFor("known");
+  await register(email).expect(201);
+  const incorrect = await login(email, "Incorrect password");
+  const unknown = await login(emailFor("unknown"));
+
+  expect(incorrect.status).toBe(401);
+  expect(unknown.status).toBe(401);
+  expect(unknown.body).toEqual(incorrect.body);
+  expect(unknown.body).toEqual({
+    error: { code: "INVALID_CREDENTIALS", message: "Invalid email or password." },
+  });
 });
