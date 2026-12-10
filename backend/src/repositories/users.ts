@@ -8,6 +8,12 @@ const publicUser = {
 
 export function createUserRepository(prisma: PrismaClient) {
   return {
+    findForLogin(email: string) {
+      return prisma.user.findUnique({
+        where: { email },
+        select: { ...publicUser, passwordHash: true },
+      });
+    },
     async create(email: string, passwordHash: string) {
       try {
         return await prisma.user.create({

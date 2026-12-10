@@ -20,7 +20,9 @@ export function createApp(dependencies?: AppDependencies) {
     const users = createUserRepository(dependencies.prisma);
     app.use(
       "/api/auth",
-      createAuthRouter(createAuthController(createAuthService(users))),
+      createAuthRouter(
+        createAuthController(createAuthService(users, dependencies.jwtKey)),
+      ),
     );
   }
   app.use(errorHandler);

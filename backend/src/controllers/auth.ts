@@ -11,5 +11,10 @@ export function createAuthController(
     res.status(201).json({ user });
   };
 
-  return { register };
+  const login: RequestHandler = async (req, res) => {
+    const { email, password } = parseCredentials(req.body);
+    res.json(await auth.login(email, password));
+  };
+
+  return { register, login };
 }

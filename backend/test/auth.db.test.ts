@@ -38,7 +38,9 @@ const emailFor = (label: string) => `${prefix}-${label}@example.test`;
 const register = (email: string) =>
   request(app).post("/api/auth/register").send({ email, password });
 const login = (email: string, suppliedPassword = password) =>
-  request(app).post("/api/auth/login").send({ email, password: suppliedPassword });
+  request(app)
+    .post("/api/auth/login")
+    .send({ email, password: suppliedPassword });
 
 it("registers a normalized account, persists a bcrypt hash and returns only public fields", async () => {
   const email = emailFor("register");
@@ -119,6 +121,9 @@ it("uses the same invalid-login response for an unknown email and an incorrect p
   expect(unknown.status).toBe(401);
   expect(unknown.body).toEqual(incorrect.body);
   expect(unknown.body).toEqual({
-    error: { code: "INVALID_CREDENTIALS", message: "Invalid email or password." },
+    error: {
+      code: "INVALID_CREDENTIALS",
+      message: "Invalid email or password.",
+    },
   });
 });

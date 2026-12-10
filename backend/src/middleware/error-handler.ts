@@ -22,31 +22,25 @@ export const errorHandler: ErrorRequestHandler = (
   const type =
     error instanceof Error && "type" in error ? error.type : undefined;
   if (type === "entity.parse.failed") {
-    res
-      .status(400)
-      .json({
-        error: { code: "INVALID_INPUT", message: "Invalid JSON body." },
-      });
+    res.status(400).json({
+      error: { code: "INVALID_INPUT", message: "Invalid JSON body." },
+    });
     return;
   }
   if (type === "entity.too.large") {
-    res
-      .status(413)
-      .json({
-        error: {
-          code: "BODY_TOO_LARGE",
-          message: "Request body is too large.",
-        },
-      });
+    res.status(413).json({
+      error: {
+        code: "BODY_TOO_LARGE",
+        message: "Request body is too large.",
+      },
+    });
     return;
   }
 
-  res
-    .status(500)
-    .json({
-      error: {
-        code: "INTERNAL_ERROR",
-        message: "An unexpected error occurred.",
-      },
-    });
+  res.status(500).json({
+    error: {
+      code: "INTERNAL_ERROR",
+      message: "An unexpected error occurred.",
+    },
+  });
 };
