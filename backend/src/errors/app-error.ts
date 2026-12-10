@@ -1,0 +1,15 @@
+const statuses = {
+  INVALID_INPUT: 400,
+  EMAIL_ALREADY_REGISTERED: 409,
+} as const;
+
+export class AppError extends Error {
+  readonly code: keyof typeof statuses;
+  readonly status: number;
+
+  constructor(code: keyof typeof statuses, message: string) {
+    super(message);
+    this.code = code;
+    this.status = statuses[code];
+  }
+}

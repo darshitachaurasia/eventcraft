@@ -9,8 +9,13 @@ import { localDatabaseUrl } from "../prisma/local-target.ts";
 import { createApp } from "../src/app.ts";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
-const connectionString = localDatabaseUrl("test", process.env.TEST_DATABASE_URL);
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+const connectionString = localDatabaseUrl(
+  "test",
+  process.env.TEST_DATABASE_URL,
+);
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString }),
+});
 const jwtKey = Buffer.alloc(32, 7);
 const prefix = `auth-${randomUUID()}`;
 const password = "Green tickets only";
@@ -37,7 +42,9 @@ it("registers a normalized account, persists a bcrypt hash and returns only publ
   const response = await register(`  ${email.toUpperCase()}  `);
 
   expect(response.status).toBe(201);
-  expect(response.body).toEqual({ user: { id: expect.any(String), email, role: "USER" } });
+  expect(response.body).toEqual({
+    user: { id: expect.any(String), email, role: "USER" },
+  });
   const user = await prisma.user.findUniqueOrThrow({ where: { email } });
   expect(user.passwordHash).not.toBe(password);
   expect(await bcrypt.compare(password, user.passwordHash)).toBe(true);
@@ -45,7 +52,10 @@ it("registers a normalized account, persists a bcrypt hash and returns only publ
 
 it("gives concurrent registrations of the same normalized email one winner", async () => {
   const email = emailFor("concurrent");
-  const replies = await Promise.all([register(email), register(` ${email.toUpperCase()} `)]);
+  const replies = await Promise.all([
+    register(email),
+    register(` ${email.toUpperCase()} `),
+  ]);
 
   expect(replies.map(({ status }) => status).sort()).toEqual([201, 409]);
   expect(await prisma.user.count({ where: { email } })).toBe(1);
@@ -53,7 +63,9 @@ it("gives concurrent registrations of the same normalized email one winner", asy
 
 it("rejects an attempted public admin assignment", async () => {
   const email = emailFor("role");
-  const response = await request(app).post("/api/auth/register").send({ email, password, role: "ADMIN" });
+  const response = await request(app)
+    .post("/api/auth/register")
+    .send({ email, password, role: "ADMIN" });
 
   expect(response.status).toBe(400);
   expect(await prisma.user.count({ where: { email } })).toBe(0);
@@ -62,7 +74,10 @@ it("rejects an attempted public admin assignment", async () => {
 it.each([
   ["malformed email", { email: "invalid-email", password }],
   ["short password", { email: emailFor("short"), password: "short" }],
-  ["over 72 UTF-8 bytes", { email: emailFor("bytes"), password: "🍀".repeat(19) }],
+  [
+    "over 72 UTF-8 bytes",
+    { email: emailFor("bytes"), password: "🍀".repeat(19) },
+  ],
 ])("rejects %s", async (_case, payload) => {
   const response = await request(app).post("/api/auth/register").send(payload);
   expect(response.status).toBe(400);
