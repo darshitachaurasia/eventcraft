@@ -3,7 +3,7 @@
 | Session | Tool | Original history | Access or capture status |
 | --- | --- | --- | --- |
 | Project planning | ChatGPT | [Original share link](raw/01-chatgpt-planning.md) | User-provided link. Reviewer access remains unverified. |
-| Prompts directory setup and stage 0 requirements review | Codex | Pending | Public share link or original session export needed for this conversation, including all turns used for the assessment. |
+| Prompts directory setup, stage 0 requirements review, and stage 1 scaffolding | Codex | Pending | Public share link or original session export needed for this conversation, including all turns used for the assessment. |
 
 Add an entry for every AI session used on the assessment. Link to its record in [raw/](raw/) and mark any missing evidence or unverified access in the index. Check that public links are safe to disclose and accessible to reviewers before submission.
 

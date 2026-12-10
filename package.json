@@ -19,8 +19,8 @@
     "test": "npm test --workspaces",
     "build": "npm run build --workspaces",
     "test:e2e": "playwright test",
-    "format:check": "prettier --check .",
-    "format": "prettier --write ."
+    "format:check": "prettier --check README.md package.json eslint.config.mjs playwright.config.ts backend frontend .github",
+    "format": "prettier --write README.md package.json eslint.config.mjs playwright.config.ts backend frontend .github"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

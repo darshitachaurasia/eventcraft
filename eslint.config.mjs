@@ -22,6 +22,7 @@ export default tseslint.config(
   {
     files: ["frontend/**/*.tsx"],
     languageOptions: { globals: globals.browser },
+    plugins: { "react-hooks": reactHooks },
     rules: reactHooks.configs.recommended.rules,
   },
   prettier,
