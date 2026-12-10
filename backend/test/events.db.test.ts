@@ -24,6 +24,7 @@ const api = request(app);
 
 let adminToken: string;
 let userToken: string;
+let userId: string;
 
 beforeAll(async () => {
   const [admin, user] = await Promise.all([
@@ -43,6 +44,7 @@ beforeAll(async () => {
   ]);
   adminToken = issueAccessToken(admin.id, jwtKey);
   userToken = issueAccessToken(user.id, jwtKey);
+  userId = user.id;
 });
 
 afterAll(async () => {
@@ -300,4 +302,170 @@ describe("event search", () => {
       "INVALID_INPUT",
     );
   });
+});
+
+describe("event updates and deletion", () => {
+  const metadata = (label: string) => {
+    const { code, name, venue, category, startsAt, ticketPrice } =
+      eventData(label);
+    return { code, name, venue, category, startsAt, ticketPrice };
+  };
+  const update = (id: string, data: object, token = adminToken) =>
+    api
+      .put(`/api/events/${id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .send(data);
+  const remove = (id: string, token = adminToken) =>
+    api.delete(`/api/events/${id}`).set("Authorization", `Bearer ${token}`);
+
+  it("refuses guest and regular-user write attempts on an existing event", async () => {
+    const event = await fixture("RESTRICTED");
+    await api
+      .put(`/api/events/${event.id}`)
+      .send(metadata("RESTRICTED"))
+      .expect(401);
+    await api.delete(`/api/events/${event.id}`).expect(401);
+    await update(event.id, metadata("RESTRICTED"), userToken).expect(403);
+    await remove(event.id, userToken).expect(403);
+    expect(
+      await prisma.event.findUnique({ where: { id: event.id } }),
+    ).not.toBeNull();
+  });
+
+  it("validates UUIDs and reports valid IDs without an event", async () => {
+    const unknown = randomUUID();
+    expect(
+      (await update("not-an-id", metadata("BAD-ID")).expect(400)).body.error
+        .code,
+    ).toBe("INVALID_INPUT");
+    expect((await remove("not-an-id").expect(400)).body.error.code).toBe(
+      "INVALID_INPUT",
+    );
+    expect(
+      (await update(unknown, metadata("UNKNOWN")).expect(404)).body.error.code,
+    ).toBe("EVENT_NOT_FOUND");
+    expect((await remove(unknown).expect(404)).body.error.code).toBe(
+      "EVENT_NOT_FOUND",
+    );
+  });
+
+  it("updates the event without changing its own normalized code or inventory", async () => {
+    const event = await fixture("SELF", { availableSeats: 2 });
+    const response = await update(event.id, {
+      ...metadata("SELF"),
+      code: ` ${event.code.toLowerCase()} `,
+      name: "Updated event",
+      ticketPrice: "0",
+      startsAt: "2035-04-07T13:30:00+01:00",
+    }).expect(200);
+
+    expect(response.body.event).toMatchObject({
+      id: event.id,
+      code: event.code,
+      name: "Updated event",
+      startsAt: "2035-04-07T12:30:00.000Z",
+      ticketPrice: "0.00",
+      availableSeats: 2,
+    });
+    const stored = await prisma.event.findUniqueOrThrow({
+      where: { id: event.id },
+    });
+    expect(stored.name).toBe("Updated event");
+    expect(stored.availableSeats).toBe(2);
+  });
+
+  it("rejects stale inventory values in the update body", async () => {
+    const event = await fixture("INVENTORY", { availableSeats: 2 });
+    const response = await update(event.id, {
+      ...metadata("INVENTORY"),
+      availableSeats: 20,
+    }).expect(400);
+    expect(response.body.error.code).toBe("INVALID_INPUT");
+    expect(
+      (await prisma.event.findUniqueOrThrow({ where: { id: event.id } }))
+        .availableSeats,
+    ).toBe(2);
+  });
+
+  it("reports uniqueness conflicts on update and preserves the existing event", async () => {
+    const existing = await fixture("TAKEN");
+    const event = await fixture("EDIT-DUP");
+    const response = await update(event.id, {
+      ...metadata("EDIT-DUP"),
+      name: "Should not persist",
+      code: existing.code.toLowerCase(),
+    }).expect(409);
+
+    expect(response.body.error.code).toBe("DUPLICATE_EVENT_CODE");
+    const stored = await prisma.event.findUniqueOrThrow({
+      where: { id: event.id },
+    });
+    expect(stored.code).toBe(event.code);
+    expect(stored.name).toBe(event.name);
+  });
+
+  it("refuses a reschedule to the exact start boundary", async () => {
+    const event = await fixture("TO-STARTED");
+    const result = await update(event.id, {
+      ...metadata("TO-STARTED"),
+      startsAt: now().toISOString(),
+    }).expect(400);
+    expect(result.body.error.code).toBe("INVALID_INPUT");
+    expect(
+      (await prisma.event.findUniqueOrThrow({ where: { id: event.id } }))
+        .startsAt,
+    ).toEqual(event.startsAt);
+  });
+
+  it("prevents rescheduling a started event while allowing metadata-only edits", async () => {
+    const event = await fixture("EDIT-STARTED", { startsAt: now() });
+    const result = await update(event.id, metadata("EDIT-STARTED")).expect(409);
+    expect(result.body.error.code).toBe("EVENT_STARTED");
+
+    const reply = await update(event.id, {
+      ...metadata("EDIT-STARTED"),
+      startsAt: "2035-04-05T17:30:00+05:30",
+      name: "Corrected name",
+    }).expect(200);
+    expect(reply.body.event).toMatchObject({
+      startsAt: now().toISOString(),
+      name: "Corrected name",
+    });
+  });
+
+  it("deletes events with no booking history", async () => {
+    const event = await fixture("DELETE");
+    const response = await remove(event.id).expect(204);
+    expect(response.text).toBe("");
+    expect(
+      await prisma.event.findUnique({ where: { id: event.id } }),
+    ).toBeNull();
+    await remove(event.id).expect(404);
+  });
+
+  it.each(["CONFIRMED", "CANCELLED"] as const)(
+    "blocks deletion when a %s booking exists",
+    async (status) => {
+      const event = await fixture(`KEEP-${status}`);
+      const booking = await prisma.booking.create({
+        data: {
+          eventId: event.id,
+          ownerId: userId,
+          quantity: 1,
+          unitPrice: event.ticketPrice,
+          totalPrice: event.ticketPrice,
+          bookedAt: now(),
+          status,
+        },
+      });
+      const response = await remove(event.id).expect(409);
+      expect(response.body.error.code).toBe("EVENT_HAS_BOOKINGS");
+      expect(
+        await prisma.event.findUnique({ where: { id: event.id } }),
+      ).not.toBeNull();
+      expect(
+        await prisma.booking.findUnique({ where: { id: booking.id } }),
+      ).not.toBeNull();
+    },
+  );
 });
