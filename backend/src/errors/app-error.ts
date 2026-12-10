@@ -4,6 +4,7 @@ const statuses = {
   INVALID_CREDENTIALS: 401,
   UNAUTHENTICATED: 401,
   FORBIDDEN: 403,
+  DUPLICATE_EVENT_CODE: 409,
 } as const;
 
 export class AppError extends Error {
