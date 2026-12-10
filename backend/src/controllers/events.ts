@@ -1,6 +1,7 @@
 import type { RequestHandler } from "express";
 import type { Event } from "../../prisma/generated/client.ts";
 import type { createEventService } from "../services/events.ts";
+import { parseSeatIncrease } from "../validators/bookings.ts";
 import {
   parseEventId,
   parseEventSearch,
@@ -51,5 +52,13 @@ export function createEventController(
     res.status(204).end();
   };
 
-  return { create, list, search, update, remove };
+  const addSeats: RequestHandler = async (req, res) => {
+    const event = await events.addSeats(
+      parseEventId(req.params.id),
+      parseSeatIncrease(req.body),
+    );
+    res.json({ event: publicEvent(event) });
+  };
+
+  return { create, list, search, update, remove, addSeats };
 }

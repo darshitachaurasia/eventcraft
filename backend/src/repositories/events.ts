@@ -94,6 +94,13 @@ export function createEventRepository(prisma: PrismaClient) {
         }),
       );
     },
+    async countConfirmedSeats(tx: Prisma.TransactionClient, eventId: string) {
+      const [result] = await tx.$queryRaw<{ quantity: bigint }[]>`
+        SELECT COALESCE(SUM(quantity), 0) AS quantity
+        FROM bookings WHERE event_id = ${eventId}::uuid AND status = 'CONFIRMED'
+      `;
+      return result.quantity;
+    },
     async remove(tx: Prisma.TransactionClient, id: string) {
       try {
         await tx.event.delete({ where: { id } });

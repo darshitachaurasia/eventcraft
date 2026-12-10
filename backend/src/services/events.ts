@@ -1,6 +1,7 @@
 import type { Event } from "../../prisma/generated/client.ts";
 import { AppError } from "../errors/app-error.ts";
 import type { createEventRepository } from "../repositories/events.ts";
+import { MAX_SEAT_COUNT } from "../utils/seat-count.ts";
 
 export function createEventService(
   events: ReturnType<typeof createEventRepository>,
@@ -18,6 +19,23 @@ export function createEventService(
     },
     listUpcoming(filters?: Parameters<typeof events.listUpcoming>[1]) {
       return events.listUpcoming(now(), filters);
+    },
+    addSeats(id: string, seats: number) {
+      return events.transaction(async (tx) => {
+        const current = await events.lockEvent(tx, id);
+        if (!current) throw eventNotFound();
+        const reserved = await events.countConfirmedSeats(tx, id);
+        if (
+          BigInt(current.availableSeats + seats) + reserved >
+          BigInt(MAX_SEAT_COUNT)
+        ) {
+          throw new AppError(
+            "INVENTORY_LIMIT",
+            `Available and confirmed seats together cannot exceed ${MAX_SEAT_COUNT}.`,
+          );
+        }
+        return events.changeAvailableSeats(tx, id, seats);
+      });
     },
     update(id: string, data: Parameters<typeof events.update>[2]) {
       return events.transaction(async (tx) => {

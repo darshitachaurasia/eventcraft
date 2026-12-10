@@ -12,6 +12,7 @@ export function createEventRouter(
   router.use(authenticate);
   router.post("/", requireAdmin, parseJson, events.create);
   router.post("/:id/book", parseJson, book);
+  router.post("/:id/add-seats", requireAdmin, parseJson, events.addSeats);
   router.get("/", events.list);
   router.get("/search", events.search);
   router.put("/:id", requireAdmin, parseJson, events.update);

@@ -9,6 +9,7 @@ const statuses = {
   EVENT_STARTED: 409,
   EVENT_HAS_BOOKINGS: 409,
   INSUFFICIENT_SEATS: 409,
+  INVENTORY_LIMIT: 409,
 } as const;
 
 export class AppError extends Error {
