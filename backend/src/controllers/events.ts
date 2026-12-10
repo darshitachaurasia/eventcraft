@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
 import type { Event } from "../../prisma/generated/client.ts";
 import type { createEventService } from "../services/events.ts";
-import { parseNewEvent } from "../validators/events.ts";
+import { parseEventSearch, parseNewEvent } from "../validators/events.ts";
 
 function publicEvent(event: Event) {
   return {
@@ -23,5 +23,10 @@ export function createEventController(
     res.json({ events: result.map(publicEvent) });
   };
 
-  return { create, list };
+  const search: RequestHandler = async (req, res) => {
+    const result = await events.listUpcoming(parseEventSearch(req.query));
+    res.json({ events: result.map(publicEvent) });
+  };
+
+  return { create, list, search };
 }

@@ -5,6 +5,16 @@ type NewEvent = Pick<
   "code" | "name" | "venue" | "category" | "ticketPrice" | "availableSeats"
 > & { startsAt: Date };
 
+interface EventFilters {
+  name?: string;
+  venue?: string;
+  category?: string;
+  from?: Date;
+  before?: Date;
+  minPrice?: string;
+  maxPrice?: string;
+}
+
 export function createEventRepository(prisma: PrismaClient) {
   return {
     async create(data: NewEvent) {
@@ -20,11 +30,37 @@ export function createEventRepository(prisma: PrismaClient) {
         throw error;
       }
     },
-    listUpcoming(now: Date) {
+    listUpcoming(now: Date, filters: EventFilters = {}) {
+      const where: Prisma.EventWhereInput = {
+        startsAt: { gt: now, gte: filters.from, lt: filters.before },
+      };
+      if (filters.name)
+        where.name = {
+          contains: literalLike(filters.name),
+          mode: "insensitive",
+        };
+      if (filters.venue)
+        where.venue = {
+          contains: literalLike(filters.venue),
+          mode: "insensitive",
+        };
+      if (filters.category)
+        where.category = {
+          equals: literalLike(filters.category),
+          mode: "insensitive",
+        };
+      if (filters.minPrice !== undefined || filters.maxPrice !== undefined) {
+        where.ticketPrice = { gte: filters.minPrice, lte: filters.maxPrice };
+      }
+
       return prisma.event.findMany({
-        where: { startsAt: { gt: now } },
+        where,
         orderBy: [{ startsAt: "asc" }, { id: "asc" }],
       });
     },
   };
+}
+
+function literalLike(value: string) {
+  return value.replaceAll(/[\\%_]/g, "\\$&");
 }

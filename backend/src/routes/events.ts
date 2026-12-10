@@ -10,5 +10,6 @@ export function createEventRouter(
   router.use(authenticate);
   router.post("/", requireAdmin, express.json({ limit: "8kb" }), events.create);
   router.get("/", events.list);
+  router.get("/search", events.search);
   return router;
 }

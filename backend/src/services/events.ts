@@ -21,8 +21,8 @@ export function createEventService(
         );
       return event;
     },
-    listUpcoming() {
-      return events.listUpcoming(now());
+    listUpcoming(filters?: Parameters<typeof events.listUpcoming>[1]) {
+      return events.listUpcoming(now(), filters);
     },
   };
 }

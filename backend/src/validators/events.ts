@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Prisma } from "../../prisma/generated/client.ts";
 import { AppError } from "../errors/app-error.ts";
 
 const code = z
@@ -38,6 +39,16 @@ const newEvent = z.strictObject({
   ...eventDetails,
   availableSeats: z.number().int().min(0).max(2_147_483_647),
 });
+const utcDate = z.iso.date().refine((value) => !value.startsWith("0000-"));
+const searchFilters = z.strictObject({
+  name: text.optional(),
+  venue: text.optional(),
+  category: text.optional(),
+  startDate: utcDate.optional(),
+  endDate: utcDate.optional(),
+  minPrice: price.optional(),
+  maxPrice: price.optional(),
+});
 
 function parse<T>(schema: z.ZodType<T>, input: unknown, message: string): T {
   const result = schema.safeParse(input);
@@ -51,4 +62,37 @@ export function parseNewEvent(input: unknown) {
     input,
     "Send valid event details and non-negative integer initial seats.",
   );
+}
+
+export function parseEventSearch(input: unknown) {
+  const { startDate, endDate, ...filters } = parse(
+    searchFilters,
+    input,
+    "Use valid name, venue, category, UTC dates, or non-negative decimal price filters.",
+  );
+  if (startDate && endDate && startDate > endDate) {
+    throw new AppError(
+      "INVALID_INPUT",
+      "The start date must be on or before the end date.",
+    );
+  }
+  if (
+    filters.minPrice &&
+    filters.maxPrice &&
+    new Prisma.Decimal(filters.minPrice).gt(filters.maxPrice)
+  ) {
+    throw new AppError(
+      "INVALID_INPUT",
+      "The minimum price must be at most the maximum price.",
+    );
+  }
+
+  const from = startDate ? utcMidnight(startDate) : undefined;
+  const before = endDate ? utcMidnight(endDate) : undefined;
+  if (before) before.setUTCDate(before.getUTCDate() + 1);
+  return { ...filters, from, before };
+}
+
+function utcMidnight(date: string) {
+  return new Date(`${date}T00:00:00.000Z`);
 }
