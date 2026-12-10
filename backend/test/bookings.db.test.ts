@@ -420,3 +420,73 @@ describe("adding event seats", () => {
     ]);
   });
 });
+
+describe("my bookings", () => {
+  const history = (token: string) =>
+    api.get("/api/bookings/me").set("Authorization", `Bearer ${token}`);
+
+  it("requires authentication and returns an empty history for a user with no bookings", async () => {
+    await api.get("/api/bookings/me").expect(401);
+    expect((await history(admin.token).expect(200)).body).toEqual({
+      bookings: [],
+    });
+  });
+
+  it("shows only the caller's bookings, including cancelled records, newest first with an ID tie-break", async () => {
+    const target = await event("HISTORY", { availableSeats: 5 });
+    const [mine, theirs] = [
+      (await book(target.id, 2).expect(201)).body.booking,
+      (await book(target.id, 1, other.token).expect(201)).body.booking,
+    ];
+    const fixture = {
+      eventId: target.id,
+      ownerId: owner.id,
+      quantity: 1,
+      unitPrice: "300.00",
+      totalPrice: "300.00",
+    };
+    const [cancelled, older] = await Promise.all([
+      prisma.booking.create({
+        data: { ...fixture, bookedAt: now(), status: "CANCELLED" },
+      }),
+      prisma.booking.create({
+        data: { ...fixture, bookedAt: new Date(now().getTime() - 1) },
+      }),
+    ]);
+    await prisma.event.update({
+      where: { id: target.id },
+      data: { ticketPrice: "650.00", name: "Evening Jazz Encore" },
+    });
+
+    const response = await history(owner.token).expect(200);
+    const orderedIds = [mine.id as string, cancelled.id]
+      .sort()
+      .reverse()
+      .concat(older.id);
+    const items = response.body.bookings as { id: string }[];
+    expect(items.map(({ id }) => id)).toEqual(orderedIds);
+    expect(items.find(({ id }) => id === mine.id)).toEqual({
+      id: mine.id,
+      event: {
+        id: target.id,
+        code: target.code,
+        name: "Evening Jazz Encore",
+        venue: target.venue,
+        category: target.category,
+        startsAt: target.startsAt.toISOString(),
+      },
+      quantity: 2,
+      unitPrice: "500.00",
+      totalPrice: "1000.00",
+      status: "CONFIRMED",
+      bookedAt: now().toISOString(),
+    });
+    expect(items.find(({ id }) => id === cancelled.id)).toMatchObject({
+      status: "CANCELLED",
+      totalPrice: "300.00",
+    });
+    expect((await history(other.token).expect(200)).body.bookings).toEqual([
+      expect.objectContaining({ id: theirs.id }),
+    ]);
+  });
+});
