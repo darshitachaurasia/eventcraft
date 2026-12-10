@@ -229,3 +229,24 @@ it("enforces the current database role on the same valid token", async () => {
   await prisma.user.update({ where: { email }, data: { role: "USER" } });
   await adminRequest().expect(403);
 });
+
+it.each([
+  ["register", 10],
+  ["login", 30],
+] as const)(
+  "limits requests to /api/auth/%s before processing their credentials",
+  async (route, limit) => {
+    const attempt = () => request(app).post(`/api/auth/${route}`).send({});
+    for (let index = 0; index < limit; index++) await attempt().expect(400);
+
+    const response = await attempt();
+    expect(response.status).toBe(429);
+    expect(Number(response.headers["retry-after"])).toBeGreaterThan(0);
+    expect(response.body).toEqual({
+      error: {
+        code: "RATE_LIMITED",
+        message: "Too many requests. Try again later.",
+      },
+    });
+  },
+);
