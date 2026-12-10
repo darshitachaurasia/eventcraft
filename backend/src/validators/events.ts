@@ -39,6 +39,8 @@ const newEvent = z.strictObject({
   ...eventDetails,
   availableSeats: z.number().int().min(0).max(2_147_483_647),
 });
+const editedEvent = z.strictObject(eventDetails);
+const eventId = z.uuid();
 const utcDate = z.iso.date().refine((value) => !value.startsWith("0000-"));
 const searchFilters = z.strictObject({
   name: text.optional(),
@@ -62,6 +64,18 @@ export function parseNewEvent(input: unknown) {
     input,
     "Send valid event details and non-negative integer initial seats.",
   );
+}
+
+export function parseEventUpdate(input: unknown) {
+  return parse(
+    editedEvent,
+    input,
+    "Send valid event metadata and omit inventory fields.",
+  );
+}
+
+export function parseEventId(input: unknown) {
+  return parse(eventId, input, "The event ID must be a UUID.");
 }
 
 export function parseEventSearch(input: unknown) {

@@ -5,6 +5,9 @@ const statuses = {
   UNAUTHENTICATED: 401,
   FORBIDDEN: 403,
   DUPLICATE_EVENT_CODE: 409,
+  EVENT_NOT_FOUND: 404,
+  EVENT_STARTED: 409,
+  EVENT_HAS_BOOKINGS: 409,
 } as const;
 
 export class AppError extends Error {

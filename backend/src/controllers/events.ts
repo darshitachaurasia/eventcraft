@@ -1,13 +1,23 @@
 import type { RequestHandler } from "express";
 import type { Event } from "../../prisma/generated/client.ts";
 import type { createEventService } from "../services/events.ts";
-import { parseEventSearch, parseNewEvent } from "../validators/events.ts";
+import {
+  parseEventId,
+  parseEventSearch,
+  parseEventUpdate,
+  parseNewEvent,
+} from "../validators/events.ts";
 
 function publicEvent(event: Event) {
   return {
-    ...event,
+    id: event.id,
+    code: event.code,
+    name: event.name,
+    venue: event.venue,
+    category: event.category,
     startsAt: event.startsAt.toISOString(),
     ticketPrice: event.ticketPrice.toFixed(2),
+    availableSeats: event.availableSeats,
   };
 }
 
@@ -28,5 +38,18 @@ export function createEventController(
     res.json({ events: result.map(publicEvent) });
   };
 
-  return { create, list, search };
+  const update: RequestHandler = async (req, res) => {
+    const event = await events.update(
+      parseEventId(req.params.id),
+      parseEventUpdate(req.body),
+    );
+    res.json({ event: publicEvent(event) });
+  };
+
+  const remove: RequestHandler = async (req, res) => {
+    await events.remove(parseEventId(req.params.id));
+    res.status(204).end();
+  };
+
+  return { create, list, search, update, remove };
 }

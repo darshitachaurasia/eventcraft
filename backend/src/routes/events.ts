@@ -7,9 +7,12 @@ export function createEventRouter(
   authenticate: RequestHandler,
 ) {
   const router = Router();
+  const parseJson = express.json({ limit: "8kb" });
   router.use(authenticate);
-  router.post("/", requireAdmin, express.json({ limit: "8kb" }), events.create);
+  router.post("/", requireAdmin, parseJson, events.create);
   router.get("/", events.list);
   router.get("/search", events.search);
+  router.put("/:id", requireAdmin, parseJson, events.update);
+  router.delete("/:id", requireAdmin, events.remove);
   return router;
 }

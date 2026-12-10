@@ -1,9 +1,14 @@
-import { Prisma, type PrismaClient } from "../../prisma/generated/client.ts";
+import {
+  Prisma,
+  type Event,
+  type PrismaClient,
+} from "../../prisma/generated/client.ts";
 
-type NewEvent = Pick<
+type EventDetails = Pick<
   Prisma.EventCreateInput,
-  "code" | "name" | "venue" | "category" | "ticketPrice" | "availableSeats"
+  "code" | "name" | "venue" | "category" | "ticketPrice"
 > & { startsAt: Date };
+type NewEvent = EventDetails & Pick<Prisma.EventCreateInput, "availableSeats">;
 
 interface EventFilters {
   name?: string;
@@ -17,18 +22,12 @@ interface EventFilters {
 
 export function createEventRepository(prisma: PrismaClient) {
   return {
-    async create(data: NewEvent) {
-      try {
-        return await prisma.event.create({ data });
-      } catch (error) {
-        if (
-          error instanceof Prisma.PrismaClientKnownRequestError &&
-          error.code === "P2002"
-        ) {
-          return null;
-        }
-        throw error;
-      }
+    create(data: NewEvent) {
+      return writeWithUniqueCode(
+        prisma.event.create({
+          data: { ...metadata(data), availableSeats: data.availableSeats },
+        }),
+      );
     },
     listUpcoming(now: Date, filters: EventFilters = {}) {
       const where: Prisma.EventWhereInput = {
@@ -58,7 +57,66 @@ export function createEventRepository(prisma: PrismaClient) {
         orderBy: [{ startsAt: "asc" }, { id: "asc" }],
       });
     },
+    transaction<T>(operation: (tx: Prisma.TransactionClient) => Promise<T>) {
+      return prisma.$transaction(operation, {
+        isolationLevel: "ReadCommitted",
+      });
+    },
+    async lockEvent(tx: Prisma.TransactionClient, id: string) {
+      const [event] = await tx.$queryRaw<Pick<Event, "startsAt">[]>`
+        SELECT starts_at AS "startsAt" FROM events WHERE id = ${id}::uuid FOR UPDATE
+      `;
+      return event ?? null;
+    },
+    update(tx: Prisma.TransactionClient, id: string, data: EventDetails) {
+      return writeWithUniqueCode(
+        tx.event.update({ where: { id }, data: metadata(data) }),
+      );
+    },
+    async hasBookingHistory(tx: Prisma.TransactionClient, eventId: string) {
+      return Boolean(
+        await tx.booking.findFirst({
+          where: { eventId },
+          select: { id: true },
+        }),
+      );
+    },
+    async remove(tx: Prisma.TransactionClient, id: string) {
+      try {
+        await tx.event.delete({ where: { id } });
+        return true;
+      } catch (error) {
+        if (isPrismaError(error, "P2003")) return false;
+        throw error;
+      }
+    },
   };
+}
+
+function metadata({
+  code,
+  name,
+  venue,
+  category,
+  startsAt,
+  ticketPrice,
+}: EventDetails) {
+  return { code, name, venue, category, startsAt, ticketPrice };
+}
+
+async function writeWithUniqueCode(operation: PromiseLike<Event>) {
+  try {
+    return await operation;
+  } catch (error) {
+    if (isPrismaError(error, "P2002")) return null;
+    throw error;
+  }
+}
+
+function isPrismaError(error: unknown, code: string) {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError && error.code === code
+  );
 }
 
 function literalLike(value: string) {
