@@ -2,12 +2,19 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcrypt";
+import express from "express";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { PrismaClient } from "../prisma/generated/client.ts";
 import { localDatabaseUrl } from "../prisma/local-target.ts";
 import { createApp } from "../src/app.ts";
+import {
+  createAuthentication,
+  requireAdmin,
+} from "../src/middleware/authentication.ts";
+import { errorHandler } from "../src/middleware/error-handler.ts";
+import { createUserRepository } from "../src/repositories/users.ts";
 
 if (existsSync(".env")) process.loadEnvFile(".env");
 const connectionString = localDatabaseUrl(
@@ -126,4 +133,99 @@ it("uses the same invalid-login response for an unknown email and an incorrect p
       message: "Invalid email or password.",
     },
   });
+});
+
+function protectedApp() {
+  const testApp = express();
+  const authenticate = createAuthentication(
+    createUserRepository(prisma),
+    jwtKey,
+  );
+  testApp.get("/protected", authenticate, (req, res) => {
+    res.json({ user: req.authUser });
+  });
+  testApp.get("/admin", authenticate, requireAdmin, (_req, res) => {
+    res.sendStatus(204);
+  });
+  testApp.use(errorHandler);
+  return testApp;
+}
+
+it("challenges a protected request without a bearer token", async () => {
+  const response = await request(protectedApp()).get("/protected");
+  expect(response.status).toBe(401);
+  expect(response.headers["www-authenticate"]).toBe("Bearer");
+});
+
+it("rejects a malformed bearer token", async () => {
+  await request(protectedApp())
+    .get("/protected")
+    .set("Authorization", "Bearer broken")
+    .expect(401);
+});
+
+it("loads only the public user for a valid access token", async () => {
+  const email = emailFor("protected");
+  const registration = await register(email).expect(201);
+  const { body } = await login(email).expect(200);
+
+  const response = await request(protectedApp())
+    .get("/protected")
+    .set("Authorization", `Bearer ${body.accessToken}`)
+    .expect(200);
+  expect(response.body).toEqual({ user: registration.body.user });
+});
+
+it.each<[string, Buffer, jwt.SignOptions]>([
+  ["expired", jwtKey, { expiresIn: -1 }],
+  ["missing expiration", jwtKey, {}],
+  ["wrong signature", Buffer.alloc(32, 8), { expiresIn: 900 }],
+  ["unapproved algorithm", jwtKey, { algorithm: "HS384", expiresIn: 900 }],
+  ["wrong audience", jwtKey, { audience: "outside-api", expiresIn: 900 }],
+])(
+  "rejects a %s token even for a real user",
+  async (label, signingKey, options) => {
+    const response = await register(
+      emailFor(label.replaceAll(" ", "-")),
+    ).expect(201);
+    const token = jwt.sign({}, signingKey, {
+      subject: response.body.user.id,
+      issuer: "eventcraft",
+      audience: "eventcraft-api",
+      ...options,
+    });
+    await request(protectedApp())
+      .get("/protected")
+      .set("Authorization", `Bearer ${token}`)
+      .expect(401);
+  },
+);
+
+it("rejects a valid token after its account has been removed", async () => {
+  const email = emailFor("deleted");
+  await register(email).expect(201);
+  const { body } = await login(email).expect(200);
+  await prisma.user.delete({ where: { email } });
+
+  await request(protectedApp())
+    .get("/protected")
+    .set("Authorization", `Bearer ${body.accessToken}`)
+    .expect(401);
+});
+
+it("enforces the current database role on the same valid token", async () => {
+  const email = emailFor("admin");
+  await register(email).expect(201);
+  const { body } = await login(email).expect(200);
+  const testApp = protectedApp();
+  const adminRequest = () =>
+    request(testApp)
+      .get("/admin")
+      .set("Authorization", `Bearer ${body.accessToken}`);
+
+  await adminRequest().expect(403);
+  await prisma.user.update({ where: { email }, data: { role: "ADMIN" } });
+  await adminRequest().expect(204);
+  await prisma.user.update({ where: { email }, data: { role: "USER" } });
+  await adminRequest().expect(403);
 });
