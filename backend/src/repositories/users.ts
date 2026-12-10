@@ -9,6 +9,9 @@ export type PublicUser = Prisma.UserGetPayload<{ select: typeof publicUser }>;
 
 export function createUserRepository(prisma: PrismaClient) {
   return {
+    findPublicById(id: string) {
+      return prisma.user.findUnique({ where: { id }, select: publicUser });
+    },
     findForLogin(email: string) {
       return prisma.user.findUnique({
         where: { email },

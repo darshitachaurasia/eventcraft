@@ -1,8 +1,10 @@
 import type { RequestHandler } from "express";
+import { AppError } from "../errors/app-error.ts";
 import type {
   createUserRepository,
   PublicUser,
 } from "../repositories/users.ts";
+import { verifyAccessToken } from "../utils/access-token.ts";
 
 declare module "express-serve-static-core" {
   interface Request {
@@ -11,10 +13,30 @@ declare module "express-serve-static-core" {
 }
 
 export function createAuthentication(
-  _users: ReturnType<typeof createUserRepository>,
-  _jwtKey: Buffer,
+  users: Pick<ReturnType<typeof createUserRepository>, "findPublicById">,
+  jwtKey: Buffer,
 ): RequestHandler {
-  return (_req, _res, next) => next();
+  return async (req, _res, next) => {
+    const token = req.get("Authorization")?.match(/^Bearer +(\S+)$/i)?.[1];
+    const userId = token && verifyAccessToken(token, jwtKey);
+    if (!userId) throw unauthenticated();
+
+    const user = await users.findPublicById(userId);
+    if (!user) throw unauthenticated();
+
+    req.authUser = user;
+    next();
+  };
 }
 
-export const requireAdmin: RequestHandler = (_req, _res, next) => next();
+export const requireAdmin: RequestHandler = (req, _res, next) => {
+  if (!req.authUser) throw unauthenticated();
+  if (req.authUser.role !== "ADMIN") {
+    throw new AppError("FORBIDDEN", "Administrator access is required.");
+  }
+  next();
+};
+
+function unauthenticated() {
+  return new AppError("UNAUTHENTICATED", "A valid access token is required.");
+}

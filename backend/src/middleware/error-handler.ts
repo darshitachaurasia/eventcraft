@@ -13,6 +13,7 @@ export const errorHandler: ErrorRequestHandler = (
   }
 
   if (error instanceof AppError) {
+    if (error.code === "UNAUTHENTICATED") res.set("WWW-Authenticate", "Bearer");
     res
       .status(error.status)
       .json({ error: { code: error.code, message: error.message } });

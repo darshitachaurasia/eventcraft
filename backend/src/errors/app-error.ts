@@ -2,6 +2,8 @@ const statuses = {
   INVALID_INPUT: 400,
   EMAIL_ALREADY_REGISTERED: 409,
   INVALID_CREDENTIALS: 401,
+  UNAUTHENTICATED: 401,
+  FORBIDDEN: 403,
 } as const;
 
 export class AppError extends Error {
