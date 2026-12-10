@@ -102,6 +102,16 @@ const readEvent = (id: string) =>
 const readBookings = (eventId: string) =>
   prisma.booking.findMany({ where: { eventId } });
 const invalidQuantities = [0, -1, 1.5, "2", 2_147_483_648] as const;
+const addSeats = (
+  id: string,
+  seats: unknown,
+  token = admin.token,
+  client = api,
+) =>
+  client
+    .post(`/api/events/${id}/add-seats`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ seats });
 
 async function overlapOnEvent(
   id: string,
@@ -329,5 +339,84 @@ describe("booking tickets", () => {
         await probe.end();
       }
     }
+  });
+});
+
+describe("adding event seats", () => {
+  it("requires an admin and validates event UUIDs", async () => {
+    const target = await event("ADD-AUTH");
+    await api
+      .post(`/api/events/${target.id}/add-seats`)
+      .send({ seats: 50 })
+      .expect(401);
+    await addSeats(target.id, 50, owner.token).expect(403);
+    expect((await addSeats("invalid", 50).expect(400)).body.error.code).toBe(
+      "INVALID_INPUT",
+    );
+    expect((await addSeats(randomUUID(), 50).expect(404)).body.error.code).toBe(
+      "EVENT_NOT_FOUND",
+    );
+    expect((await readEvent(target.id)).availableSeats).toBe(2);
+  });
+
+  it.each(invalidQuantities)(
+    "rejects invalid seat quantity %j without changing inventory",
+    async (seats) => {
+      const target = await event(
+        `ADD-INVALID-${randomUUID().slice(0, 6).toUpperCase()}`,
+      );
+      expect(
+        (await addSeats(target.id, seats).expect(400)).body.error.code,
+      ).toBe("INVALID_INPUT");
+      expect((await readEvent(target.id)).availableSeats).toBe(2);
+    },
+  );
+
+  it("increments availability and returns the persisted event", async () => {
+    const target = await event("ADD");
+    const reply = await addSeats(target.id, 50).expect(200);
+    expect(reply.body.event).toMatchObject({
+      id: target.id,
+      availableSeats: 52,
+    });
+    expect((await readEvent(target.id)).availableSeats).toBe(52);
+  });
+
+  it("allows adding up to the integer limit and rejects a further increase", async () => {
+    const target = await event("ADD-MAX", { availableSeats: 0 });
+    await addSeats(target.id, 2_147_483_647).expect(200);
+    expect((await addSeats(target.id, 1).expect(409)).body.error.code).toBe(
+      "INVENTORY_LIMIT",
+    );
+    expect((await readEvent(target.id)).availableSeats).toBe(2_147_483_647);
+  });
+
+  it("reserves room to restore outstanding confirmed tickets", async () => {
+    const target = await event("ADD-RESERVE", {
+      availableSeats: 2_147_483_647,
+    });
+    await book(target.id, 1).expect(201);
+    expect((await addSeats(target.id, 1).expect(409)).body.error.code).toBe(
+      "INVENTORY_LIMIT",
+    );
+    expect((await readEvent(target.id)).availableSeats).toBe(2_147_483_646);
+    expect(await readBookings(target.id)).toHaveLength(1);
+  });
+
+  it("serializes a purchase and a seat increase queued on the same event", async () => {
+    const target = await event("ADD-RACE");
+    const [bought, added] = await overlapOnEvent(target.id, () => [
+      book(target.id, 2, owner.token, left),
+      addSeats(target.id, 5, admin.token, right),
+    ]);
+    expect([bought.status, added.status]).toEqual([201, 200]);
+    expect((await readEvent(target.id)).availableSeats).toBe(5);
+    expect(await readBookings(target.id)).toEqual([
+      expect.objectContaining({
+        ownerId: owner.id,
+        quantity: 2,
+        status: "CONFIRMED",
+      }),
+    ]);
   });
 });
