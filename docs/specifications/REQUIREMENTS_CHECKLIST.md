@@ -8,8 +8,8 @@ All 11 routes come from PDF p. 1. The PDF groups events and bookings as protecte
 
 | Requirement | PDF | Observable acceptance example | Stage | Evidence to link |
 | --- | --- | --- | --- | --- |
-| POST `/api/auth/register` | 1 | A valid new account can log in. A public request cannot create an Admin. | 3 | Pending — registration integration test |
-| POST `/api/auth/login` | 1 | Valid credentials return a usable token. Invalid credentials are rejected. | 3 | Pending — login integration test |
+| POST `/api/auth/register` | 1 | A valid new account can log in. A public request cannot create an Admin. | 3 | [PostgreSQL registration integration tests](../../backend/test/auth.db.test.ts) |
+| POST `/api/auth/login` | 1 | Valid credentials return a usable token. Invalid credentials are rejected. | 3 | [PostgreSQL login and token integration tests](../../backend/test/auth.db.test.ts) |
 | POST `/api/events` | 1 | An Admin creates a valid event. A User and an unauthenticated caller are denied. | 4 | Pending — create and permissions tests |
 | GET `/api/events` | 1 | An authenticated caller sees upcoming events. Past events are excluded. | 4 | Pending — list and authentication tests |
 | GET `/api/events/search` | 1 | Queries by name, venue, category, date range, and price range each return matching events. Access requires authentication under the proposed interpretation. | 4 | Pending — search and authentication tests |
@@ -25,7 +25,7 @@ All 11 routes come from PDF p. 1. The PDF groups events and bookings as protecte
 | Requirement | PDF | Observable acceptance example | Stage | Evidence to link |
 | --- | --- | --- | --- | --- |
 | Persistent database and event fields | 1 | An event survives API restart with its unique ID, code, name, venue, category, date and time, ticket price, and available seats. | 2, 4 | [Stage 2 migration and constraint tests](PERSISTENCE.md). API restart evidence pending stage 4. |
-| Token-based access | 1 | An absent, invalid, or expired token cannot authorize protected actions. | 3 | Pending — authentication integration tests |
+| Token-based access | 1 | An absent, invalid, or expired token cannot authorize protected actions. | 3 | [Middleware test-app coverage](../../backend/test/auth.db.test.ts). Domain-route wiring follows in stages 4–5. |
 | Unique event code | 1–2 | Creating or updating to another event's code returns a clear error and leaves existing data intact. | 2, 4 | [Database duplicate and normalization checks](../../backend/test/persistence.db.test.ts). API error evidence pending stage 4. |
 | Ticket quantity and availability | 2 | Zero, fractions, and quantities above available inventory are rejected with a clear error. Availability stays unchanged. | 5 | Pending — validation and inventory tests |
 | Past events | 2 | A booking request for an event that already started is rejected and inventory stays unchanged. | 5 | Pending — event-time test |

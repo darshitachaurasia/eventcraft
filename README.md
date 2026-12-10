@@ -1,6 +1,6 @@
 # EventCraft
 
-EventCraft is an event ticket booking system for the Incubyte assessment. The scaffold runs a liveness endpoint and a minimal home page. Stage 2 adds the PostgreSQL schema, migration, and development fixtures.
+EventCraft is an event ticket booking system for the Incubyte assessment. The current app includes a liveness endpoint, a minimal home page, PostgreSQL persistence, registration, and login.
 
 ## Local setup
 
@@ -10,7 +10,7 @@ Use Node.js **24.21.0** (pinned in `.nvmrc`) and npm **11.19.0**. Install both w
 npm ci
 ```
 
-Open two terminals at the root.
+Complete the PostgreSQL setup below and set the JWT signing secret before starting the API. Then open two terminals at the root.
 
 ```sh
 npm run dev:backend
@@ -22,7 +22,7 @@ npm run dev:frontend
 
 Open `http://127.0.0.1:5173` for the SPA. `GET http://127.0.0.1:3000/api/health` returns `{"status":"ok"}`. Vite also proxies `/api/health` to Express, so the browser can use same-origin API paths during development and local preview.
 
-Defaults work without environment files. To override them, copy each workspace's `.env.example` to `.env` beside it. The backend validates `HOST` and `PORT` at startup. Vite validates the server-side `API_PROXY_TARGET` when loading its config. Update the proxy target if the backend port changes. Use a same-origin `/api` reverse proxy when hosting the built frontend alongside the API.
+The backend validates the database URL, JWT secret, host, and port at startup. Vite validates the optional server-side `API_PROXY_TARGET` when loading its config. Update the proxy target if the backend port changes. Use a same-origin `/api` reverse proxy when hosting the built frontend alongside the API.
 
 ## Root commands
 
@@ -49,7 +49,7 @@ docker run --name eventcraft-db -d -p 127.0.0.1:55432:5432 -e POSTGRES_PASSWORD 
 docker exec eventcraft-db createdb -U eventcraft eventcraft_test
 ```
 
-For native PostgreSQL, create empty databases named `eventcraft_dev` and `eventcraft_test` with an owner that can run migrations. Copy [the backend env example](backend/.env.example) to `backend/.env`. Set `NODE_ENV=development`, `DATABASE_URL` for the development database, and `TEST_DATABASE_URL` for the test database. Use the actual local port and URL-encode special characters in credentials. Keep the file local.
+For native PostgreSQL, create empty databases named `eventcraft_dev` and `eventcraft_test` with an owner that can run migrations. Copy [the backend env example](backend/.env.example) to `backend/.env`. Set `NODE_ENV=development`, `DATABASE_URL` for the development database, and `TEST_DATABASE_URL` for the test database. Use the actual local port and URL-encode special characters in credentials. Generate a separate JWT secret with `node -p "require('node:crypto').randomBytes(32).toString('hex')"` and set it as `JWT_SECRET` in that local file. Keep the file out of Git.
 
 ```sh
 npm run db:generate
@@ -59,7 +59,7 @@ npm run db:migrate:test
 npm run test:db
 ```
 
-Run client generation after a clean install before type-checking the Prisma seed. Seeding inserts three fixed event fixtures (available, sold out, and historical), skips existing fixtures, and does not create accounts or credentials. The constraint suite requires the dedicated test database and rolls its writes back after each case. The application health endpoint does not require a database connection.
+Run client generation after a clean install before type-checking or building. Seeding inserts three fixed event fixtures (available, sold out, and historical) and skips existing fixtures. The database suites require the dedicated test database and clean up their writes. The health endpoint checks process liveness. See the [authentication contract](docs/specifications/AUTHENTICATION.md) for responses, bearer session behavior, and the permission matrix.
 
 For a disposable development database, `npm run db:reset:dev -- --confirm-eventcraft-dev` drops and recreates its schema by applying the migrations. It requires explicit confirmation, `NODE_ENV=development`, and the exact loopback database name `eventcraft_dev`. Seed uses the same development target guard. Test migration and tests require loopback `eventcraft_test`. The [persistence design](docs/specifications/PERSISTENCE.md) includes the ER diagram, data contracts, and transaction strategy.
 
@@ -110,4 +110,5 @@ Domain work follows routes → controllers → services → repositories → Pri
 - **Stage 0** — Codex organized session evidence and drafted the requirements checklist and development workflow.
 - **Stage 1** — Codex implemented the approved architecture scaffold, smoke tests, and CI configuration.
 - **Stage 2** — Codex drafted persistence decisions, wrote the constraint tests, implemented the Prisma schema and migration, and verified them against PostgreSQL.
+- **Stage 3** — Codex implemented and tested registration, login, JWT verification, role checks, and authentication throttling, and documented the browser session contract.
 - The [session index](prompts/INDEX.md) tracks original history and pending evidence. The project owner will verify the personal reflection on AI's impact before submission.
