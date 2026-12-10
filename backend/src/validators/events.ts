@@ -17,11 +17,15 @@ const text = z
   .refine((value) => value.isWellFormed() && !value.includes("\0"));
 
 const price = z.string().regex(/^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$/);
-const startsAt = z.iso
-  .datetime({ offset: true })
-  .regex(
-    /T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,3})?(?:Z|[+-][0-9]{2}:[0-9]{2})$/,
-  )
+const startsAt = z
+  .union([
+    z.iso.datetime({ offset: true, precision: -1 }),
+    z.iso
+      .datetime({ offset: true })
+      .regex(
+        /T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,3})?(?:Z|[+-][0-9]{2}:[0-9]{2})$/,
+      ),
+  ])
   .transform((value) => new Date(value))
   .refine(
     (value) => value.getUTCFullYear() >= 1 && value.getUTCFullYear() <= 9999,

@@ -20,6 +20,13 @@ export const errorHandler: ErrorRequestHandler = (
     return;
   }
 
+  if (error instanceof URIError && "status" in error && error.status === 400) {
+    res.status(400).json({
+      error: { code: "INVALID_INPUT", message: "Invalid URL encoding." },
+    });
+    return;
+  }
+
   const type =
     error instanceof Error && "type" in error ? error.type : undefined;
   if (type === "entity.parse.failed") {

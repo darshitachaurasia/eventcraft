@@ -1,6 +1,6 @@
 # EventCraft
 
-EventCraft is an event ticket booking system for the Incubyte assessment. The current app includes a liveness endpoint, a minimal home page, PostgreSQL persistence, registration, and login.
+EventCraft is an event ticket booking system for the Incubyte assessment. The current app includes a minimal home page, PostgreSQL persistence, registration and login, and protected event discovery and management APIs.
 
 ## Local setup
 
@@ -59,7 +59,7 @@ npm run db:migrate:test
 npm run test:db
 ```
 
-Run client generation after a clean install before type-checking or building. Seeding inserts three fixed event fixtures (available, sold out, and historical) and skips existing fixtures. The database suites require the dedicated test database and clean up their writes. The health endpoint checks process liveness. See the [authentication contract](docs/specifications/AUTHENTICATION.md) for responses, bearer session behavior, and the permission matrix.
+Run client generation after a clean install before type-checking or building. Seeding inserts three fixed event fixtures (available, sold out, and historical) and skips existing fixtures. The database suites require the dedicated test database and clean up their writes. The health endpoint checks process liveness. The [authentication contract](docs/specifications/AUTHENTICATION.md) covers bearer sessions and permissions. The [event API contract](docs/specifications/EVENTS.md) covers routes, search filters, and errors.
 
 For a disposable development database, `npm run db:reset:dev -- --confirm-eventcraft-dev` drops and recreates its schema by applying the migrations. It requires explicit confirmation, `NODE_ENV=development`, and the exact loopback database name `eventcraft_dev`. Seed uses the same development target guard. Test migration and tests require loopback `eventcraft_test`. The [persistence design](docs/specifications/PERSISTENCE.md) includes the ER diagram, data contracts, and transaction strategy.
 
@@ -106,9 +106,23 @@ Domain work follows routes → controllers → services → repositories → Pri
 
 ## My AI Usage
 
-- ChatGPT supported early project planning, architecture, and design discussions.
+### Tools used
+
+- **ChatGPT** supported early project planning, architecture, and design discussions.
+- **Codex** assisted with requirements, implementation, tests, verification, and documentation in the workspace.
+
+### Use by stage
+
 - **Stage 0** — Codex organized session evidence and drafted the requirements checklist and development workflow.
 - **Stage 1** — Codex implemented the approved architecture scaffold, smoke tests, and CI configuration.
 - **Stage 2** — Codex drafted persistence decisions, wrote the constraint tests, implemented the Prisma schema and migration, and verified them against PostgreSQL.
 - **Stage 3** — Codex implemented and tested registration, login, JWT verification, role checks, and authentication throttling, and documented the browser session contract.
-- The [session index](prompts/INDEX.md) tracks original history and pending evidence. The project owner will verify the personal reflection on AI's impact before submission.
+- **Stage 4** — Codex implemented and tested the five protected event routes and documented search semantics, authorization, and database-backed update and deletion rules.
+
+### Reflection on workflow impact
+
+AI assistance helped turn assessment requirements into acceptance tests, implementation, and review notes. Running the tests before and after each implementation slice made observed failures and fixes traceable in Git. For example, the Stage 4 database-backed tests caught a timestamp format the first implementation rejected and a malformed URL that returned the wrong status. The project owner will verify the personal reflection before submission.
+
+### Original session evidence and co-authorship
+
+The [session index](prompts/INDEX.md) tracks original history and pending evidence. Stage 1 onward, the Codex commits carry the assessment's co-author trailer. The existing Stage 0 commit `7c0d252` records the initial work without a co-author trailer.

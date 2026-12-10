@@ -54,7 +54,7 @@ Promotion and demotion take effect on the next protected request with an existin
 | `GET /api/bookings/me`           | 401    | Own records               | Own records               |
 | `POST /api/bookings/:id/cancel`  | 401    | Own eligible booking only | Own eligible booking only |
 
-Stages 4 and 5 will attach these guards to the event and booking routes. The booking service must check ownership using the authenticated user ID even for Admin, and apply the eligibility cutoff from the [persistence decisions](PERSISTENCE.md). The Stage 3 authorization tests exercise the real middleware in a separate Express app.
+The [Stage 4 event routes](EVENTS.md) use these guards. Stage 5 will attach them to the booking routes. The booking service must check ownership using the authenticated user ID even for Admin, and apply the eligibility cutoff from the [persistence decisions](PERSISTENCE.md). The Stage 3 authorization tests exercise the real middleware in a separate Express app.
 
 ## Stage 3 verification
 
