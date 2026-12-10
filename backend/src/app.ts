@@ -1,15 +1,18 @@
 import express from "express";
 import type { PrismaClient } from "../prisma/generated/client.ts";
 import { createAuthController } from "./controllers/auth.ts";
+import { createBookingController } from "./controllers/bookings.ts";
 import { createEventController } from "./controllers/events.ts";
 import { createAuthentication } from "./middleware/authentication.ts";
 import { errorHandler } from "./middleware/error-handler.ts";
 import { createEventRepository } from "./repositories/events.ts";
+import { createBookingRepository } from "./repositories/bookings.ts";
 import { createUserRepository } from "./repositories/users.ts";
 import { createAuthRouter } from "./routes/auth.ts";
 import { createEventRouter } from "./routes/events.ts";
 import { healthRouter } from "./routes/health.ts";
 import { createAuthService } from "./services/auth.ts";
+import { createBookingService } from "./services/bookings.ts";
 import { createEventService } from "./services/events.ts";
 
 interface AppDependencies {
@@ -30,15 +33,21 @@ export function createApp(dependencies?: AppDependencies) {
         createAuthController(createAuthService(users, dependencies.jwtKey)),
       ),
     );
-    const events = createEventService(
-      createEventRepository(dependencies.prisma),
-      dependencies.now,
+    const eventRepository = createEventRepository(dependencies.prisma);
+    const events = createEventService(eventRepository, dependencies.now);
+    const bookings = createBookingController(
+      createBookingService(
+        createBookingRepository(),
+        eventRepository,
+        dependencies.now,
+      ),
     );
     app.use(
       "/api/events",
       createEventRouter(
         createEventController(events),
         createAuthentication(users, dependencies.jwtKey),
+        bookings.book,
       ),
     );
   }

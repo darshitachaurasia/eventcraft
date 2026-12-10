@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Prisma } from "../../prisma/generated/client.ts";
 import { AppError } from "../errors/app-error.ts";
+import { MAX_SEAT_COUNT } from "../utils/seat-count.ts";
 
 const code = z
   .string()
@@ -41,7 +42,7 @@ const eventDetails = {
 };
 const newEvent = z.strictObject({
   ...eventDetails,
-  availableSeats: z.number().int().min(0).max(2_147_483_647),
+  availableSeats: z.number().int().min(0).max(MAX_SEAT_COUNT),
 });
 const editedEvent = z.strictObject(eventDetails);
 const eventId = z.uuid();

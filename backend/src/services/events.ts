@@ -69,6 +69,6 @@ function requireUniqueCode(event: Event | null) {
   return event;
 }
 
-function eventNotFound() {
+export function eventNotFound() {
   return new AppError("EVENT_NOT_FOUND", "No event was found for this ID.");
 }

@@ -8,6 +8,7 @@ const statuses = {
   EVENT_NOT_FOUND: 404,
   EVENT_STARTED: 409,
   EVENT_HAS_BOOKINGS: 409,
+  INSUFFICIENT_SEATS: 409,
 } as const;
 
 export class AppError extends Error {

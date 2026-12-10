@@ -1,4 +1,4 @@
-import type { RequestHandler } from "express";
+import type { Request, RequestHandler } from "express";
 import { AppError } from "../errors/app-error.ts";
 import type {
   createUserRepository,
@@ -30,12 +30,16 @@ export function createAuthentication(
 }
 
 export const requireAdmin: RequestHandler = (req, _res, next) => {
-  if (!req.authUser) throw unauthenticated();
-  if (req.authUser.role !== "ADMIN") {
+  if (authenticatedUser(req).role !== "ADMIN") {
     throw new AppError("FORBIDDEN", "Administrator access is required.");
   }
   next();
 };
+
+export function authenticatedUser(req: Request) {
+  if (!req.authUser) throw unauthenticated();
+  return req.authUser;
+}
 
 function unauthenticated() {
   return new AppError("UNAUTHENTICATED", "A valid access token is required.");

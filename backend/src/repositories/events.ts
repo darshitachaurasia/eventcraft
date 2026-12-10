@@ -63,10 +63,23 @@ export function createEventRepository(prisma: PrismaClient) {
       });
     },
     async lockEvent(tx: Prisma.TransactionClient, id: string) {
-      const [event] = await tx.$queryRaw<Pick<Event, "startsAt">[]>`
-        SELECT starts_at AS "startsAt" FROM events WHERE id = ${id}::uuid FOR UPDATE
+      const [event] = await tx.$queryRaw<
+        Pick<Event, "startsAt" | "availableSeats" | "ticketPrice">[]
+      >`
+        SELECT starts_at AS "startsAt", available_seats AS "availableSeats", ticket_price AS "ticketPrice"
+        FROM events WHERE id = ${id}::uuid FOR UPDATE
       `;
       return event ?? null;
+    },
+    changeAvailableSeats(
+      tx: Prisma.TransactionClient,
+      id: string,
+      delta: number,
+    ) {
+      return tx.event.update({
+        where: { id },
+        data: { availableSeats: { increment: delta } },
+      });
     },
     update(tx: Prisma.TransactionClient, id: string, data: EventDetails) {
       return writeWithUniqueCode(
