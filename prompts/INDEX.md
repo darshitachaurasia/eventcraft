@@ -1,0 +1,14 @@
+# AI session index
+
+| Session | Tool | Original history | Access or capture status |
+| --- | --- | --- | --- |
+| Project planning | ChatGPT | [Original share link](raw/01-chatgpt-planning.md) | User-provided link. Reviewer access remains unverified. |
+| Prompts directory setup and stage 0 requirements review | Codex | Pending | Public share link or original session export needed for this conversation, including all turns used for the assessment. |
+
+Add an entry for every AI session used on the assessment. Link to its record in [raw/](raw/) and mark any missing evidence or unverified access in the index. Check that public links are safe to disclose and accessible to reviewers before submission.
+
+Save public share links or original exports in `raw/` and keep the export's original format. If the tool cannot export or store its history, save a complete copy of the conversation and identify the tool. Preserve the conversation verbatim except for any necessary redactions of credentials, personal information, or local file paths permitted by the assessment.
+
+Keep structured prompts for future work in [planned-prompts/](planned-prompts/).
+
+For every AI-assisted commit, leave two empty lines before the co-author trailer and substitute the actual tool name for `AI Tool Name` in `Co-authored-by: AI Tool Name <AI@users.noreply.github.com>`. Maintain the project README's **My AI Usage** section with the tools used, how they were used, and a reflection on their impact on the workflow.
