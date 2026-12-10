@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import request from "supertest";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PrismaClient, type Prisma } from "../prisma/generated/client.ts";
 import { localDatabaseUrl } from "../prisma/local-target.ts";
 import { createApp } from "../src/app.ts";
@@ -178,4 +178,126 @@ it("lists only strictly upcoming events, including sold-out events, in start and
     first.id,
     ...[tieA.id, tieB.id].sort(),
   ]);
+});
+
+describe("event search", () => {
+  const name = `${prefix} jazz`;
+  const venue = `${prefix} River Hall`;
+  const category = `${prefix} Live 100% Music`;
+  let candidateIds: string[];
+
+  const search = (query: Record<string, string | string[]> = {}) =>
+    api
+      .get("/api/events/search")
+      .set("Authorization", `Bearer ${userToken}`)
+      .query(query);
+
+  beforeAll(async () => {
+    const fixtures = await Promise.all([
+      fixture("SEARCH-A", {
+        name: `${name} 100% Live`,
+        venue,
+        category,
+        startsAt: new Date("2050-05-01T00:00:00.000Z"),
+        ticketPrice: "0.00",
+        availableSeats: 0,
+      }),
+      fixture("SEARCH-B", {
+        name: `${name} 100X Live`,
+        venue: `${prefix} Courtyard`,
+        category,
+        startsAt: new Date("2050-05-01T23:59:59.999Z"),
+        ticketPrice: "5.25",
+      }),
+      fixture("SEARCH-C", {
+        name: `${prefix} Sketch Night`,
+        venue,
+        category: `${prefix} Live 100X Music`,
+        startsAt: new Date("2050-05-02T00:00:00.000Z"),
+        ticketPrice: "10.00",
+      }),
+      fixture("SEARCH-STARTED", {
+        name,
+        venue,
+        category,
+        startsAt: now(),
+        ticketPrice: "0",
+      }),
+    ]);
+    candidateIds = fixtures.map((event) => event.id);
+  });
+
+  function matches(responseBody: { events: { id: string }[] }) {
+    return responseBody.events
+      .map(({ id }) => id)
+      .filter((id) => candidateIds.includes(id));
+  }
+
+  it("requires authentication for search", async () => {
+    await api.get("/api/events/search").expect(401);
+  });
+
+  it("lists the same upcoming events in the same order without search filters", async () => {
+    expect((await search().expect(200)).body).toEqual(
+      (await list().expect(200)).body,
+    );
+  });
+
+  it.each<[string, Record<string, string>, number[]]>([
+    ["name", { name: name.toLowerCase() }, [0, 1]],
+    ["literal percent", { name: `${name} 100%` }, [0]],
+    ["venue", { venue: venue.toLowerCase() }, [0, 2]],
+    ["category", { category: category.toLowerCase() }, [0, 1]],
+    ["one UTC day", { startDate: "2050-05-01", endDate: "2050-05-01" }, [0, 1]],
+    ["start date alone", { startDate: "2050-05-02" }, [2]],
+    ["end date alone", { endDate: "2050-05-01" }, [0, 1]],
+    ["minimum price alone", { minPrice: "5.25" }, [1, 2]],
+    ["zero maximum price alone", { maxPrice: "0" }, [0]],
+  ])("filters by %s", async (_label, query, expected) => {
+    const response = await search(query).expect(200);
+    expect(matches(response.body)).toEqual(
+      expected.map((index) => candidateIds[index]),
+    );
+  });
+
+  it("combines all filters and keeps zero-price and sold-out matches", async () => {
+    const response = await search({
+      name,
+      venue,
+      category,
+      startDate: "2050-05-01",
+      endDate: "2050-05-01",
+      minPrice: "0",
+      maxPrice: "0.00",
+    }).expect(200);
+    expect(response.body.events).toEqual([
+      expect.objectContaining({
+        id: candidateIds[0],
+        ticketPrice: "0.00",
+        availableSeats: 0,
+      }),
+    ]);
+  });
+
+  it("returns an empty collection when nothing matches", async () => {
+    const response = await search({ name: `${prefix} no such event` }).expect(
+      200,
+    );
+    expect(response.body).toEqual({ events: [] });
+  });
+
+  it.each<[string, Record<string, string | string[]>]>([
+    ["reversed dates", { startDate: "2050-05-02", endDate: "2050-05-01" }],
+    ["impossible date", { startDate: "2050-02-30" }],
+    ["timestamp in a date filter", { endDate: "2050-05-01T08:00:00Z" }],
+    ["reversed prices", { minPrice: "5.26", maxPrice: "5.25" }],
+    ["malformed price", { minPrice: "abc" }],
+    ["blank value", { minPrice: "" }],
+    ["repeated parameter", { name: ["jazz", "sketch"] }],
+    ["unknown parameter", { query: "jazz" }],
+  ])("rejects %s", async (_label, query) => {
+    expect((await search(query).expect(400)).body.error.code).toBe(
+      "INVALID_INPUT",
+    );
+  });
 });
