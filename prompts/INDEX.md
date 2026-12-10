@@ -3,7 +3,9 @@
 | Session | Tool | Original history | Access or capture status |
 | --- | --- | --- | --- |
 | Project planning | ChatGPT | [Original share link](raw/01-chatgpt-planning.md) | User-provided link. Reviewer access remains unverified. |
-| Prompts directory setup, stage 0 requirements review, and stage 1 scaffolding | Codex | Pending | Public share link or original session export needed for this conversation, including all turns used for the assessment. |
+| Stage 0 — requirements review and evidence setup | Codex | Pending — shared Codex conversation | Public share link or original export needed. |
+| Stage 1 — architecture and runnable scaffold (approved) | Codex | Pending — shared Codex conversation | Same original conversation as stage 0. Preserve the complete history once. |
+| Stage 2 — PostgreSQL persistence | Codex | Pending — shared Codex conversation | Same original conversation as stages 0 and 1. |
 
 Add an entry for every AI session used on the assessment. Link to its record in [raw/](raw/) and mark any missing evidence or unverified access in the index. Check that public links are safe to disclose and accessible to reviewers before submission.
 
