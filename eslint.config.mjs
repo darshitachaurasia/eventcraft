@@ -11,6 +11,7 @@ export default tseslint.config(
       "**/coverage/**",
       "**/playwright-report/**",
       "**/test-results/**",
+      "backend/prisma/generated/**",
     ],
   },
   js.configs.recommended,

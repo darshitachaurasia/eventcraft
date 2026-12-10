@@ -9,6 +9,11 @@
     "node": "24.21.0"
   },
   "packageManager": "npm@11.19.0",
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.6"
+    }
+  },
   "scripts": {
     "dev:backend": "npm run dev -w backend",
     "dev:frontend": "npm run dev -w frontend",
@@ -19,6 +24,12 @@
     "test": "npm test --workspaces",
     "build": "npm run build --workspaces",
     "test:e2e": "playwright test",
+    "test:db": "npm run test:db -w backend",
+    "db:generate": "npm run db:generate -w backend",
+    "db:migrate": "npm run db:migrate -w backend",
+    "db:migrate:test": "npm run db:migrate:test -w backend",
+    "db:seed": "npm run db:seed -w backend",
+    "db:reset:dev": "npm run db:reset:dev -w backend --",
     "format:check": "prettier --check README.md package.json eslint.config.mjs playwright.config.ts backend frontend .github",
     "format": "prettier --write README.md package.json eslint.config.mjs playwright.config.ts backend frontend .github"
   },

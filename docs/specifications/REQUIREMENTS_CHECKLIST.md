@@ -24,9 +24,9 @@ All 11 routes come from PDF p. 1. The PDF groups events and bookings as protecte
 
 | Requirement | PDF | Observable acceptance example | Stage | Evidence to link |
 | --- | --- | --- | --- | --- |
-| Persistent database and event fields | 1 | An event survives API restart with its unique ID, code, name, venue, category, date and time, ticket price, and available seats. | 2, 4 | Pending — migration and database integration test |
+| Persistent database and event fields | 1 | An event survives API restart with its unique ID, code, name, venue, category, date and time, ticket price, and available seats. | 2, 4 | [Stage 2 migration and constraint tests](PERSISTENCE.md). API restart evidence pending stage 4. |
 | Token-based access | 1 | An absent, invalid, or expired token cannot authorize protected actions. | 3 | Pending — authentication integration tests |
-| Unique event code | 1–2 | Creating or updating to another event's code returns a clear error and leaves existing data intact. | 4 | Pending — constraint and API tests |
+| Unique event code | 1–2 | Creating or updating to another event's code returns a clear error and leaves existing data intact. | 2, 4 | [Database duplicate and normalization checks](../../backend/test/persistence.db.test.ts). API error evidence pending stage 4. |
 | Ticket quantity and availability | 2 | Zero, fractions, and quantities above available inventory are rejected with a clear error. Availability stays unchanged. | 5 | Pending — validation and inventory tests |
 | Past events | 2 | A booking request for an event that already started is rejected and inventory stays unchanged. | 5 | Pending — event-time test |
 | Booking record | 2 | Two tickets at 12.50 create a confirmed record with owner, event, quantity, total 25.00, and booking timestamp. A later price change preserves the booked total. | 5 | Pending — persistence and price snapshot tests |

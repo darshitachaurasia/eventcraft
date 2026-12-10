@@ -1,6 +1,6 @@
 # EventCraft
 
-EventCraft is an event ticket booking system for the Incubyte assessment. Stage 1 provides the Express API and React application foundations. Its runnable behavior is a liveness endpoint and a minimal home page.
+EventCraft is an event ticket booking system for the Incubyte assessment. The scaffold runs a liveness endpoint and a minimal home page. Stage 2 adds the PostgreSQL schema, migration, and development fixtures.
 
 ## Local setup
 
@@ -38,7 +38,30 @@ Defaults work without environment files. To override them, copy each workspace's
 | `npm run preview:frontend`                        | Preview the built SPA locally after building                              |
 | `npm run test:e2e -- --list --pass-with-no-tests` | Load the Playwright configuration during Stage 1                          |
 
-Playwright will discover `*.e2e.ts` journeys under `frontend/test/` as they are added. For browser suites, install Chromium with `npx playwright install chromium` and run `npm run test:e2e` from the root. The GitHub Actions workflow uses the pinned Node version, clean installation, lint, type checks, the Vitest suites, and both builds.
+Playwright will discover `*.e2e.ts` journeys under `frontend/test/` as they are added. For browser suites, install Chromium with `npx playwright install chromium` and run `npm run test:e2e` from the root. GitHub Actions uses the pinned Node version, clean installation, lint, type checks, the Vitest suites, PostgreSQL constraint tests, and both builds.
+
+## PostgreSQL setup
+
+Install PostgreSQL 17 locally or start a dedicated container. For Docker, set `POSTGRES_PASSWORD` in the current shell to a strong local password before running the first command. After PostgreSQL reports ready, create the isolated test database.
+
+```sh
+docker run --name eventcraft-db -d -p 127.0.0.1:55432:5432 -e POSTGRES_PASSWORD -e POSTGRES_USER=eventcraft -e POSTGRES_DB=eventcraft_dev -v eventcraft-pgdata:/var/lib/postgresql/data postgres:17
+docker exec eventcraft-db createdb -U eventcraft eventcraft_test
+```
+
+For native PostgreSQL, create empty databases named `eventcraft_dev` and `eventcraft_test` with an owner that can run migrations. Copy [the backend env example](backend/.env.example) to `backend/.env`. Set `NODE_ENV=development`, `DATABASE_URL` for the development database, and `TEST_DATABASE_URL` for the test database. Use the actual local port and URL-encode special characters in credentials. Keep the file local.
+
+```sh
+npm run db:generate
+npm run db:migrate
+npm run db:seed
+npm run db:migrate:test
+npm run test:db
+```
+
+Run client generation after a clean install before type-checking the Prisma seed. Seeding inserts three fixed event fixtures (available, sold out, and historical), skips existing fixtures, and does not create accounts or credentials. The constraint suite requires the dedicated test database and rolls its writes back after each case. The application health endpoint does not require a database connection.
+
+For a disposable development database, `npm run db:reset:dev -- --confirm-eventcraft-dev` drops and recreates its schema by applying the migrations. It requires explicit confirmation, `NODE_ENV=development`, and the exact loopback database name `eventcraft_dev`. Seed uses the same development target guard. Test migration and tests require loopback `eventcraft_test`. The [persistence design](docs/specifications/PERSISTENCE.md) includes the ER diagram, data contracts, and transaction strategy.
 
 ## Stage 1 source tree
 
@@ -84,5 +107,7 @@ Domain work follows routes → controllers → services → repositories → Pri
 ## My AI Usage
 
 - ChatGPT supported early project planning, architecture, and design discussions.
-- Codex organized session evidence, drafted the requirements checklist, and implemented and checked the Stage 1 scaffold and smoke tests.
+- **Stage 0** — Codex organized session evidence and drafted the requirements checklist and development workflow.
+- **Stage 1** — Codex implemented the approved architecture scaffold, smoke tests, and CI configuration.
+- **Stage 2** — Codex drafted persistence decisions, wrote the constraint tests, implemented the Prisma schema and migration, and verified them against PostgreSQL.
 - The [session index](prompts/INDEX.md) tracks original history and pending evidence. The project owner will verify the personal reflection on AI's impact before submission.

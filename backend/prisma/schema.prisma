@@ -1,0 +1,61 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "./generated"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email        String    @unique @db.VarChar(254)
+  passwordHash String    @map("password_hash")
+  role         Role      @default(USER)
+  bookings     Booking[]
+
+  @@map("users")
+}
+
+model Event {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code           String    @unique @db.VarChar(32)
+  name           String
+  venue          String
+  category       String
+  startsAt       DateTime  @map("starts_at") @db.Timestamptz(3)
+  ticketPrice    Decimal   @map("ticket_price") @db.Decimal(12, 2)
+  availableSeats Int       @map("available_seats")
+  bookings       Booking[]
+
+  @@index([startsAt, id])
+  @@map("events")
+}
+
+model Booking {
+  id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId    String        @map("owner_id") @db.Uuid
+  owner      User          @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  eventId    String        @map("event_id") @db.Uuid
+  event      Event         @relation(fields: [eventId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  quantity   Int
+  unitPrice  Decimal       @map("unit_price") @db.Decimal(12, 2)
+  totalPrice Decimal       @map("total_price") @db.Decimal(22, 2)
+  bookedAt   DateTime      @map("booked_at") @db.Timestamptz(3)
+  status     BookingStatus @default(CONFIRMED)
+
+  @@index([ownerId, bookedAt(sort: Desc), id(sort: Desc)])
+  @@index([eventId])
+  @@map("bookings")
+}

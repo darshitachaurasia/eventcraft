@@ -62,3 +62,10 @@ Use short interactive Prisma transactions at PostgreSQL `READ COMMITTED`. Take a
 The lock order is event first, booking second. If a future operation needs multiple event rows, acquire event locks in ascending UUID order. Constraint errors, timeouts, and other transaction failures roll back the entire attempted change, including any prior seat delta. Service tests in the booking stage will exercise rollback and competing transactions through the real entry points.
 
 **Rejected alternative.** Reading available seats and later writing a computed absolute count without a lock lets concurrent purchasers act on the same snapshot. A conditional seat decrement alone can protect inventory, but coordinating the start instant, price snapshot, cancellation, and admin changes still requires a shared serialization rule. The event row lock provides that rule and leaves independent events free to proceed concurrently.
+
+## Stage 2 verification
+
+- Red commit `1bf716d` recorded 13 failures against empty PostgreSQL 17.11 because the tables were absent. Prisma applied the initial migration to empty test and development databases. The same 13 tests passed afterward, including duplicate codes (`23505`), negative inventory (`23514`), and orphan booking owner and event IDs (`23503`).
+- `npm ci`, `npm run db:generate`, `prisma validate`, and the Prisma datasource-to-schema diff passed. Prisma reported no schema difference. The raw SQL tests verify the check constraints that Prisma's schema does not represent.
+- `npm run db:seed` inserted three events on its first run and zero on its second. The seed and reset refused the test database as a development target. Reset refused a missing confirmation and seed refused production mode.
+- `npm run format:check`, `npm run lint`, `npm run typecheck`, `npm test` (two smoke tests), `npm run test:db` (13 tests), and `npm run build` passed locally. The workflow defines a dedicated PostgreSQL service for GitHub Actions. Hosted execution is pending.

@@ -8,3 +8,4 @@ AGENTS.md
 design/
 docs/requirements/
 prompts/raw/
+backend/prisma/generated/

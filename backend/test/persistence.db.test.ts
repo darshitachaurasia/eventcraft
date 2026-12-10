@@ -1,6 +1,11 @@
+import { existsSync } from "node:fs";
 import { Client } from "pg";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { localDatabaseUrl } from "../prisma/local-target.ts";
+
+if (existsSync(".env")) {
+  process.loadEnvFile(".env");
+}
 
 const client = new Client({
   connectionString: localDatabaseUrl("test", process.env.TEST_DATABASE_URL),
