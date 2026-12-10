@@ -1,0 +1,333 @@
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { setTimeout as delay } from "node:timers/promises";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { Client } from "pg";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PrismaClient, type Prisma } from "../prisma/generated/client.ts";
+import { localDatabaseUrl } from "../prisma/local-target.ts";
+import { createApp } from "../src/app.ts";
+import { issueAccessToken } from "../src/utils/access-token.ts";
+
+if (existsSync(".env")) process.loadEnvFile(".env");
+const connectionString = localDatabaseUrl(
+  "test",
+  process.env.TEST_DATABASE_URL,
+);
+const prefix = `BK${randomUUID().slice(0, 8).toUpperCase()}`;
+const names = [`${prefix}-left`, `${prefix}-right`];
+const openPrisma = (application_name: string) =>
+  new PrismaClient({
+    adapter: new PrismaPg({ connectionString, application_name }),
+  });
+const prisma = openPrisma(prefix);
+const peers = names.map(openPrisma);
+const jwtKey = Buffer.alloc(32, 15);
+const now = () => new Date("2035-04-05T12:00:00.000Z");
+const [left, right] = peers.map((client) =>
+  request(createApp({ prisma: client, jwtKey, now })),
+);
+const api = request(createApp({ prisma, jwtKey, now }));
+
+let owner: { id: string; token: string };
+let other: { id: string; token: string };
+let admin: { id: string; token: string };
+
+beforeAll(async () => {
+  const accounts = [
+    { label: "owner", role: "USER" },
+    { label: "other", role: "USER" },
+    { label: "admin", role: "ADMIN" },
+  ] as const;
+  [owner, other, admin] = await Promise.all(
+    accounts.map(async ({ label, role }) => {
+      const { id } = await prisma.user.create({
+        data: {
+          email: `${prefix.toLowerCase()}-${label}@example.test`,
+          passwordHash: "fixture",
+          role,
+        },
+      });
+      return { id, token: issueAccessToken(id, jwtKey) };
+    }),
+  );
+});
+
+afterAll(async () => {
+  try {
+    await prisma.booking.deleteMany({
+      where: { event: { code: { startsWith: prefix } } },
+    });
+    await prisma.event.deleteMany({ where: { code: { startsWith: prefix } } });
+    await prisma.user.deleteMany({
+      where: { email: { startsWith: prefix.toLowerCase() } },
+    });
+  } finally {
+    await Promise.all([prisma, ...peers].map((client) => client.$disconnect()));
+  }
+});
+
+function event(
+  label: string,
+  overrides: Partial<Prisma.EventCreateInput> = {},
+) {
+  return prisma.event.create({
+    data: {
+      code: `${prefix}-${label}`,
+      name: "Evening Jazz",
+      venue: "River Hall",
+      category: "Concert",
+      startsAt: new Date("2035-04-06T12:00:00.000Z"),
+      ticketPrice: "500.00",
+      availableSeats: 2,
+      ...overrides,
+    },
+  });
+}
+
+const book = (
+  id: string,
+  tickets: unknown,
+  token = owner.token,
+  client = api,
+) =>
+  client
+    .post(`/api/events/${id}/book`)
+    .set("Authorization", `Bearer ${token}`)
+    .send({ tickets });
+
+const readEvent = (id: string) =>
+  prisma.event.findUniqueOrThrow({ where: { id } });
+const readBookings = (eventId: string) =>
+  prisma.booking.findMany({ where: { eventId } });
+const invalidQuantities = [0, -1, 1.5, "2", 2_147_483_648] as const;
+
+async function overlapOnEvent(
+  id: string,
+  start: () => [request.Test, request.Test],
+) {
+  const blocker = new Client({ connectionString });
+  await blocker.connect();
+  try {
+    await blocker.query("BEGIN");
+    await blocker.query("SELECT id FROM events WHERE id = $1 FOR UPDATE", [id]);
+    let earlyStatus: number | undefined;
+    const inFlight = Promise.all(
+      start().map((pending) =>
+        pending.then((response) => {
+          earlyStatus = response.status;
+          return response;
+        }),
+      ),
+    );
+
+    try {
+      let waiting = 0;
+      for (
+        let attempt = 0;
+        attempt < 120 && waiting < 2 && earlyStatus === undefined;
+        attempt++
+      ) {
+        await blocker.query("SELECT pg_stat_clear_snapshot()");
+        const { rows } = await blocker.query<{ count: number }>(
+          "SELECT count(*)::int AS count FROM pg_stat_activity WHERE application_name = ANY($1::text[]) AND wait_event_type = 'Lock'",
+          [names],
+        );
+        waiting = rows[0].count;
+        if (waiting < 2) await delay(20);
+      }
+      expect(
+        waiting,
+        `Expected two independent lock waiters; early HTTP status: ${earlyStatus}`,
+      ).toBe(2);
+    } finally {
+      await blocker.query("ROLLBACK");
+      await inFlight;
+    }
+    return await inFlight;
+  } finally {
+    await blocker.end();
+  }
+}
+
+describe("booking tickets", () => {
+  it("requires authentication and validates event UUIDs", async () => {
+    const target = await event("AUTH");
+    await api
+      .post(`/api/events/${target.id}/book`)
+      .send({ tickets: 1 })
+      .expect(401);
+    expect((await book("invalid", 1).expect(400)).body.error.code).toBe(
+      "INVALID_INPUT",
+    );
+    expect((await book(randomUUID(), 1).expect(404)).body.error.code).toBe(
+      "EVENT_NOT_FOUND",
+    );
+  });
+
+  it.each(invalidQuantities)(
+    "rejects invalid ticket quantity %j without a write",
+    async (quantity) => {
+      const target = await event(
+        `INVALID-${randomUUID().slice(0, 6).toUpperCase()}`,
+      );
+      expect(
+        (await book(target.id, quantity).expect(400)).body.error.code,
+      ).toBe("INVALID_INPUT");
+      expect((await readEvent(target.id)).availableSeats).toBe(2);
+      expect(await readBookings(target.id)).toEqual([]);
+    },
+  );
+
+  it("rejects client-supplied owner or pricing fields", async () => {
+    const target = await event("TRUST");
+    await api
+      .post(`/api/events/${target.id}/book`)
+      .set("Authorization", `Bearer ${owner.token}`)
+      .send({ tickets: 1, ownerId: other.id, totalPrice: "0.00" })
+      .expect(400);
+    expect((await readEvent(target.id)).availableSeats).toBe(2);
+    expect(await readBookings(target.id)).toEqual([]);
+  });
+
+  it("rejects a started event at exact equality and rejects insufficient seats", async () => {
+    const started = await event("STARTED", { startsAt: now() });
+    const limited = await event("LIMITED", { availableSeats: 1 });
+    expect((await book(started.id, 1).expect(409)).body.error.code).toBe(
+      "EVENT_STARTED",
+    );
+    expect((await book(limited.id, 2).expect(409)).body.error.code).toBe(
+      "INSUFFICIENT_SEATS",
+    );
+    expect((await readEvent(started.id)).availableSeats).toBe(2);
+    expect((await readEvent(limited.id)).availableSeats).toBe(1);
+    expect(await readBookings(started.id)).toEqual([]);
+    expect(await readBookings(limited.id)).toEqual([]);
+  });
+
+  it("claims exact capacity and retains the purchase price after an admin edit", async () => {
+    const target = await event("EXACT");
+    const reply = await book(target.id, 2).expect(201);
+    expect(reply.body.booking).toMatchObject({
+      event: { id: target.id },
+      quantity: 2,
+      unitPrice: "500.00",
+      totalPrice: "1000.00",
+      bookedAt: now().toISOString(),
+      status: "CONFIRMED",
+    });
+    expect((await readEvent(target.id)).availableSeats).toBe(0);
+    const { code, name, venue, category, startsAt } = target;
+    await api
+      .put(`/api/events/${target.id}`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({
+        code,
+        name,
+        venue,
+        category,
+        startsAt: startsAt.toISOString(),
+        ticketPrice: "650",
+      })
+      .expect(200);
+
+    const [stored] = await readBookings(target.id);
+    expect(stored).toMatchObject({
+      id: reply.body.booking.id,
+      ownerId: owner.id,
+      quantity: 2,
+      status: "CONFIRMED",
+    });
+    expect(stored.bookedAt.toISOString()).toBe(now().toISOString());
+    expect(stored.unitPrice.toFixed(2)).toBe("500.00");
+    expect(stored.totalPrice.toFixed(2)).toBe("1000.00");
+    expect((await readEvent(target.id)).ticketPrice.toFixed(2)).toBe("650.00");
+  });
+
+  it("keeps all cents when the price and ticket quantity are at their limits", async () => {
+    const tickets = 2_147_483_647;
+    const target = await event("MAX-PRICE", {
+      availableSeats: tickets,
+      ticketPrice: "9999999999.99",
+    });
+    const reply = await book(target.id, tickets).expect(201);
+    expect(reply.body.booking.totalPrice).toBe("21474836469978525163.53");
+    expect((await readEvent(target.id)).availableSeats).toBe(0);
+    expect((await readBookings(target.id))[0].totalPrice.toFixed(2)).toBe(
+      "21474836469978525163.53",
+    );
+  });
+
+  it("treats two intentional purchases as distinct bookings", async () => {
+    const target = await event("TWICE");
+    const first = await book(target.id, 1).expect(201);
+    const second = await book(target.id, 1).expect(201);
+    expect(first.body.booking.id).not.toBe(second.body.booking.id);
+    expect((await readEvent(target.id)).availableSeats).toBe(0);
+    expect(await readBookings(target.id)).toHaveLength(2);
+  });
+
+  it("allows exactly one of two users waiting for the final seat", async () => {
+    const target = await event("LAST", { availableSeats: 1 });
+    const replies = await overlapOnEvent(target.id, () => [
+      book(target.id, 1, owner.token, left),
+      book(target.id, 1, other.token, right),
+    ]);
+    expect(replies.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect(replies.find(({ status }) => status === 409)?.body.error.code).toBe(
+      "INSUFFICIENT_SEATS",
+    );
+    expect((await readEvent(target.id)).availableSeats).toBe(0);
+    const stored = await readBookings(target.id);
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({
+      ownerId: replies[0].status === 201 ? owner.id : other.id,
+      quantity: 1,
+      status: "CONFIRMED",
+    });
+  });
+
+  it("rolls back the seat decrement if the booking insert fails after it", async () => {
+    const target = await event("ROLLBACK");
+    const probe = new Client({ connectionString });
+    await probe.connect();
+    const marker = `${prefix.toLowerCase()}_insert_probe`;
+    try {
+      await probe.query(`
+        CREATE SEQUENCE ${marker};
+        CREATE FUNCTION ${marker}() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NEW.event_id = TG_ARGV[0]::uuid THEN
+            IF (SELECT available_seats FROM events WHERE id = NEW.event_id) = 1 THEN
+              PERFORM nextval(TG_ARGV[1]::regclass);
+            END IF;
+            RAISE EXCEPTION 'controlled booking insert failure';
+          END IF;
+          RETURN NEW;
+        END;
+        $$;
+        CREATE TRIGGER ${marker} BEFORE INSERT ON bookings
+        FOR EACH ROW EXECUTE FUNCTION ${marker}('${target.id}', '${marker}');
+      `);
+
+      const reply = await book(target.id, 1).expect(500);
+      expect(reply.body.error.code).toBe("INTERNAL_ERROR");
+      const { rows } = await probe.query<{ is_called: boolean }>(
+        `SELECT is_called FROM ${marker}`,
+      );
+      // The sequence survives rollback and proves the trigger observed the first write.
+      expect(rows[0].is_called).toBe(true);
+      expect((await readEvent(target.id)).availableSeats).toBe(2);
+      expect(await readBookings(target.id)).toEqual([]);
+    } finally {
+      try {
+        await probe.query(
+          `DROP TRIGGER IF EXISTS ${marker} ON bookings; DROP FUNCTION IF EXISTS ${marker}(); DROP SEQUENCE IF EXISTS ${marker};`,
+        );
+      } finally {
+        await probe.end();
+      }
+    }
+  });
+});
