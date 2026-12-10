@@ -469,3 +469,34 @@ describe("event updates and deletion", () => {
     },
   );
 });
+
+it("accepts an offset timestamp with minute precision", async () => {
+  const response = await create({
+    ...eventData("MINUTES"),
+    startsAt: "2035-04-06T19:30+05:30",
+  }).expect(201);
+  expect(response.body.event.startsAt).toBe("2035-04-06T14:00:00.000Z");
+});
+
+it("can include the last millisecond of the latest supported calendar day", async () => {
+  const day = "9999-12-31";
+  const event = await fixture("LAST-DAY", {
+    startsAt: new Date(`${day}T23:59:59.999Z`),
+  });
+  const response = await api
+    .get("/api/events/search")
+    .set("Authorization", `Bearer ${userToken}`)
+    .query({ startDate: day, endDate: day, name: event.name })
+    .expect(200);
+  expect(response.body.events).toEqual([
+    expect.objectContaining({ id: event.id }),
+  ]);
+});
+
+it("returns a validation error for an event ID with malformed URI encoding", async () => {
+  const response = await api
+    .delete("/api/events/%E0%A4%A")
+    .set("Authorization", `Bearer ${adminToken}`)
+    .expect(400);
+  expect(response.body.error.code).toBe("INVALID_INPUT");
+});
