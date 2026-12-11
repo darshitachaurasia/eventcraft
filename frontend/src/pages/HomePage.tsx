@@ -1,7 +1,18 @@
+import { Link } from "react-router";
+
 export function HomePage() {
   return (
-    <main className="mx-auto max-w-4xl px-6 py-12">
-      <h1 className="text-3xl font-semibold">EventCraft</h1>
-    </main>
+    <section className="ec-hero">
+      <h1>EventCraft</h1>
+      <p>Find upcoming events and keep your tickets in one place.</p>
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link className="ec-button" to="/events">
+          Browse events
+        </Link>
+        <Link className="ec-button ec-button--secondary" to="/register">
+          Create an account
+        </Link>
+      </div>
+    </section>
   );
 }

@@ -1,31 +1,59 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router";
+import { AppLayout } from "../components/layout/AppLayout";
+import { AuthPage } from "../features/auth/AuthPage";
+import { RequireSession } from "../features/auth/RequireSession";
+import { SessionProvider } from "../features/auth/session";
 import { HomePage } from "../pages/HomePage";
 
-const queryClient = new QueryClient();
 const DesignPreview = import.meta.env.DEV
   ? lazy(() => import("../pages/DesignPreview"))
   : null;
 
 export function App() {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: { retry: false },
+          mutations: { retry: false },
+        },
+      }),
+  );
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          {DesignPreview && (
-            <Route
-              path="/design-preview"
-              element={
-                <Suspense fallback={<p role="status">Loading preview…</p>}>
-                  <DesignPreview />
-                </Suspense>
-              }
-            />
-          )}
-        </Routes>
-      </BrowserRouter>
+      <SessionProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<AppLayout />}>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/login" element={<AuthPage key="login" />} />
+              <Route
+                path="/register"
+                element={<AuthPage key="register" register />}
+              />
+              <Route element={<RequireSession />}>
+                <Route path="/events" element={<h1>Upcoming events</h1>} />
+                <Route path="/bookings" element={<h1>My bookings</h1>} />
+              </Route>
+              <Route element={<RequireSession admin />}>
+                <Route path="/admin" element={<h1>Manage events</h1>} />
+              </Route>
+            </Route>
+            {DesignPreview && (
+              <Route
+                path="/design-preview"
+                element={
+                  <Suspense fallback={<p role="status">Loading preview…</p>}>
+                    <DesignPreview />
+                  </Suspense>
+                }
+              />
+            )}
+          </Routes>
+        </BrowserRouter>
+      </SessionProvider>
     </QueryClientProvider>
   );
 }
