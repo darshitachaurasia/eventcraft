@@ -1,50 +1,40 @@
-import { Link, NavLink, Outlet } from "react-router";
-import { Ticket } from "lucide-react";
+import { Outlet, useLocation } from "react-router";
 import { Button } from "../ui/Button";
 import { useSession } from "../../features/auth/session";
+import { Navigation } from "./Navigation";
 
 export function AppLayout() {
   const { session, end } = useSession();
+  const { pathname } = useLocation();
+  const links = session
+    ? [
+        { href: "/events", label: "Events" },
+        { href: "/bookings", label: "My bookings" },
+      ]
+    : [{ href: "/login", label: "Sign in" }];
+  if (session?.user.role === "ADMIN")
+    links.push({ href: "/admin", label: "Manage events" });
   return (
     <div className="ec-app">
       <a className="ec-skip" href="#main">
         Skip to content
       </a>
       <header className="ec-container">
-        <nav className="ec-nav" aria-label="Main">
-          <Link className="ec-brand" to={session ? "/events" : "/"}>
-            <span>
-              <Ticket size={20} aria-hidden="true" />
-            </span>
-            EventCraft
-          </Link>
-          {session ? (
-            <ul>
-              <li>
-                <NavLink to="/events">Events</NavLink>
-              </li>
-              <li>
-                <NavLink to="/bookings">My bookings</NavLink>
-              </li>
-              {session.user.role === "ADMIN" && (
-                <li>
-                  <NavLink to="/admin">Manage events</NavLink>
-                </li>
-              )}
-              <li>
-                <Button variant="secondary" onClick={end}>
-                  Sign out
-                </Button>
-              </li>
-            </ul>
-          ) : (
-            <ul>
-              <li>
-                <NavLink to="/login">Sign in</NavLink>
-              </li>
-            </ul>
-          )}
-        </nav>
+        <Navigation
+          routed
+          homeHref={session ? "/events" : "/"}
+          links={links.map((link) => ({
+            ...link,
+            current: link.href === pathname ? "page" : undefined,
+          }))}
+          action={
+            session && (
+              <Button variant="secondary" onClick={end}>
+                Sign out
+              </Button>
+            )
+          }
+        />
       </header>
       <main id="main" className="ec-container mt-6" tabIndex={-1}>
         <Outlet />

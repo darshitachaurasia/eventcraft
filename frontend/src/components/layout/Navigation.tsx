@@ -1,4 +1,6 @@
 import { Ticket } from "lucide-react";
+import type { ReactNode } from "react";
+import { Link } from "react-router";
 
 type NavigationLink = {
   href: string;
@@ -9,26 +11,48 @@ type NavigationLink = {
 export function Navigation({
   homeHref,
   links,
+  routed = false,
+  action,
 }: {
   homeHref: string;
   links: NavigationLink[];
+  routed?: boolean;
+  action?: ReactNode;
 }) {
+  const brand = (
+    <>
+      <span>
+        <Ticket size={20} aria-hidden="true" />
+      </span>{" "}
+      EventCraft
+    </>
+  );
   return (
     <nav className="ec-nav" aria-label="Main">
-      <a className="ec-brand" href={homeHref}>
-        <span>
-          <Ticket size={20} aria-hidden="true" />
-        </span>{" "}
-        EventCraft
-      </a>
+      {routed ? (
+        <Link className="ec-brand" to={homeHref}>
+          {brand}
+        </Link>
+      ) : (
+        <a className="ec-brand" href={homeHref}>
+          {brand}
+        </a>
+      )}
       <ul>
         {links.map(({ href, label, current }) => (
           <li key={href}>
-            <a href={href} aria-current={current}>
-              {label}
-            </a>
+            {routed ? (
+              <Link to={href} aria-current={current}>
+                {label}
+              </Link>
+            ) : (
+              <a href={href} aria-current={current}>
+                {label}
+              </a>
+            )}
           </li>
         ))}
+        {action && <li>{action}</li>}
       </ul>
     </nav>
   );

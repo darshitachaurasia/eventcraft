@@ -9,7 +9,11 @@ import { TextField } from "../../components/ui/TextField";
 import { useDeadlineClock } from "../../hooks/useDeadlineClock";
 import { errorMessage, outcomeIsUncertain } from "../../services/api";
 import { useSessionData } from "../../services/session-data";
-import { eventDateLabel, priceLabel } from "../../utils/presentation";
+import {
+  eventDateLabel,
+  hasStarted,
+  priceLabel,
+} from "../../utils/presentation";
 import { EventCard } from "./EventCard";
 import { filterFields, useEvents, type EventFilters } from "./events-api";
 
@@ -18,7 +22,10 @@ export function EventsPage() {
   const [filters, setFilters] = useState<EventFilters>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [quantity, setQuantity] = useState("1");
-  const [notice, setNotice] = useState("");
+  const [receipt, setReceipt] = useState<{
+    quantity: number;
+    totalPrice: string;
+  } | null>(null);
   const [uncertainIds, setUncertainIds] = useState<string[]>([]);
   const inFlight = useRef(false);
   const { request, refresh } = useSessionData();
@@ -37,11 +44,12 @@ export function EventsPage() {
 
   const booking = useMutation({
     mutationFn: ({ id, tickets }: { id: string; tickets: number }) =>
-      request(`/api/events/${id}/book`, { method: "POST", body: { tickets } }),
-    onSuccess: async (_result, variables) => {
-      setNotice(
-        `${variables.tickets} ${variables.tickets === 1 ? "ticket" : "tickets"} booked.`,
-      );
+      request<{ booking: { quantity: number; totalPrice: string } }>(
+        `/api/events/${id}/book`,
+        { method: "POST", body: { tickets } },
+      ),
+    onSuccess: async ({ booking }) => {
+      setReceipt(booking);
       setSelected(null);
       await refresh();
     },
@@ -59,7 +67,7 @@ export function EventsPage() {
     if (
       !event ||
       !eligible ||
-      Date.parse(event.startsAt) <= Date.now() ||
+      hasStarted(event.startsAt) ||
       uncertain ||
       inFlight.current
     )
@@ -109,9 +117,13 @@ export function EventsPage() {
           </Button>
         </div>
       </form>
-      {notice && (
+      {receipt && (
         <Feedback tone="success">
-          {notice}{" "}
+          <span>
+            {receipt.quantity} {receipt.quantity === 1 ? "ticket" : "tickets"}{" "}
+            booked.
+          </span>{" "}
+          <span>Booking total {priceLabel(receipt.totalPrice)}.</span>{" "}
           <Link className="ec-link" to="/bookings">
             View My bookings
           </Link>
@@ -147,7 +159,7 @@ export function EventsPage() {
               onBook={() => {
                 booking.reset();
                 setQuantity("1");
-                setNotice("");
+                setReceipt(null);
                 setSelected(item.id);
               }}
             />

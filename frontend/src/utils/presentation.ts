@@ -1,4 +1,5 @@
 const number = new Intl.NumberFormat("en-IN");
+export const hasStarted = (value: string) => Date.parse(value) <= Date.now();
 const eventDate = new Intl.DateTimeFormat("en-IN", {
   dateStyle: "medium",
   timeStyle: "short",

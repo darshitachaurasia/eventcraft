@@ -37,13 +37,13 @@ All 11 routes come from PDF p. 1. The PDF groups events and bookings as protecte
 
 | Requirement | PDF | Observable acceptance example | Stage | Evidence to link |
 | --- | --- | --- | --- | --- |
-| HTML5, CSS3, Tailwind and React SPA | 2 | The app builds and presents responsive views at mobile and desktop widths. | 6–8 | Pending — build and screenshots |
-| Registration and login forms | 2 | A visitor creates an account, signs in, and can recover from a validation error. | 7 | Pending — component and browser tests |
-| Upcoming events homepage or dashboard | 2 | The event view shows persisted upcoming events from the API. | 7 | Pending — browser test and screenshot |
-| Search and filters | 2 | A user filters events and sees the result list reflect the search criteria. | 7 | Pending — component and browser tests |
-| Booking control and quantity selection | 2 | The user selects a quantity and books an available event. Booking controls are disabled for sold-out or started events. | 7–8 | Pending — component and browser tests |
-| My Bookings and cancellation | 2 | The signed-in user's records appear and only eligible bookings offer cancellation. | 7–8 | Pending — component and browser tests |
-| Admin event management | 2 | An Admin creates, edits, deletes an eligible event, and adds seats through the UI. | 7–8 | Pending — admin browser flow and screenshots |
+| HTML5, CSS3, Tailwind and React SPA | 2 | The app builds and presents responsive views at mobile and desktop widths. | 6–8 | [Stage 7 browser and component evidence](FRONTEND.md) |
+| Registration and login forms | 2 | A visitor creates an account, signs in, and can recover from a validation error. | 7 | [Stage 7 browser and component evidence](FRONTEND.md) |
+| Upcoming events homepage or dashboard | 2 | The event view shows persisted upcoming events from the API. | 7 | [Stage 7 browser and component evidence](FRONTEND.md) |
+| Search and filters | 2 | A user filters events and sees the result list reflect the search criteria. | 7 | [Stage 7 browser and component evidence](FRONTEND.md) |
+| Booking control and quantity selection | 2 | The user selects a quantity and books an available event. Booking controls are disabled for sold-out or started events. | 7–8 | [Stage 7 browser and component evidence](FRONTEND.md) |
+| My Bookings and cancellation | 2 | The signed-in user's records appear and only eligible bookings offer cancellation. | 7–8 | [Stage 7 browser and component evidence](FRONTEND.md) |
+| Admin event management | 2 | An Admin creates, edits, deletes an eligible event, and adds seats through the UI. | 7–8 | [Stage 7 browser and component evidence](FRONTEND.md) |
 | Visual quality and responsiveness | 2 | Critical journeys remain readable and usable across mobile and desktop. | 6, 8–9 | Pending — visual review and screenshots |
 
 ## Workflow and submission

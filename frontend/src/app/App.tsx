@@ -2,10 +2,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router";
 import { AppLayout } from "../components/layout/AppLayout";
+import { AdminPage } from "../features/admin/AdminPage";
 import { AuthPage } from "../features/auth/AuthPage";
 import { RequireSession } from "../features/auth/RequireSession";
 import { SessionProvider } from "../features/auth/session";
 import { EventsPage } from "../features/events/EventsPage";
+import { BookingsPage } from "../features/bookings/BookingsPage";
 import { HomePage } from "../pages/HomePage";
 
 const DesignPreview = import.meta.env.DEV
@@ -36,10 +38,10 @@ export function App() {
               />
               <Route element={<RequireSession />}>
                 <Route path="/events" element={<EventsPage />} />
-                <Route path="/bookings" element={<h1>My bookings</h1>} />
+                <Route path="/bookings" element={<BookingsPage />} />
               </Route>
               <Route element={<RequireSession admin />}>
-                <Route path="/admin" element={<h1>Manage events</h1>} />
+                <Route path="/admin" element={<AdminPage />} />
               </Route>
             </Route>
             {DesignPreview && (

@@ -41,8 +41,9 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-async function discover() {
+async function discover(mode: "network" | "inventory" = "network") {
   window.history.replaceState(null, "", "/events");
+  let availableSeats = fixture.availableSeats;
   const fetcher = vi.fn(async (path: string) => {
     if (path === "/api/auth/login")
       return Response.json({
@@ -50,8 +51,20 @@ async function discover() {
         accessToken: "token",
         expiresIn: 900,
       });
-    if (path.endsWith("/book")) throw new TypeError("Disconnected");
-    return Response.json({ events: [fixture] });
+    if (path.endsWith("/book")) {
+      if (mode === "network") throw new TypeError("Disconnected");
+      availableSeats = 1;
+      return Response.json(
+        {
+          error: {
+            code: "INSUFFICIENT_SEATS",
+            message: "Only one seat remains.",
+          },
+        },
+        { status: 409 },
+      );
+    }
+    return Response.json({ events: [{ ...fixture, availableSeats }] });
   });
   vi.stubGlobal("fetch", fetcher);
   render(<App />);
@@ -97,6 +110,22 @@ it("submits combined API filters and clears them", async () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
   expect(screen.getByLabelText("Name")).toHaveProperty("value", "");
+});
+
+it("refreshes stale inventory after a conflict and requires a valid new quantity", async () => {
+  await discover("inventory");
+  fireEvent.click(screen.getByRole("button", { name: "Book tickets" }));
+  const dialog = await screen.findByRole("dialog");
+  const control = within(dialog).getByLabelText("Ticket quantity");
+  fireEvent.change(control, { target: { value: "2" } });
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Confirm booking" }),
+  );
+  await within(dialog).findByText("Only one seat remains.");
+  expect(control.getAttribute("max")).toBe("1");
+  expect(
+    within(dialog).getByRole("button", { name: "Confirm booking" }),
+  ).toHaveProperty("disabled", true);
 });
 
 it("shows an exact total and sends one purchase after an uncertain response", async () => {

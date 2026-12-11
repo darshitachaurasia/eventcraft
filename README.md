@@ -1,6 +1,6 @@
 # EventCraft
 
-EventCraft is an event ticket booking system for the Incubyte assessment. The current app includes a minimal home page, PostgreSQL persistence, registration and login, and protected event and booking APIs.
+EventCraft is an event ticket booking system for the Incubyte assessment. The React app supports registration, sign-in, event discovery, ticket purchases and cancellations, and management of upcoming events by an Admin. It uses the Express API and PostgreSQL.
 
 ## Local setup
 
@@ -26,19 +26,19 @@ The backend validates the database URL, JWT secret, host, and port at startup. V
 
 ## Root commands
 
-| Command                                           | Purpose                                                                   |
-| ------------------------------------------------- | ------------------------------------------------------------------------- |
-| `npm ci`                                          | Install both workspaces from the root lockfile                            |
-| `npm run lint`                                    | Run ESLint                                                                |
-| `npm run format:check`                            | Check formatting with Prettier                                            |
-| `npm run typecheck`                               | Type-check both workspaces                                                |
-| `npm test`                                        | Run the backend and frontend Vitest suites                                |
-| `npm run build`                                   | Compile the backend and bundle the frontend into each workspace's `dist/` |
-| `npm run start:backend`                           | Run the compiled API after building                                       |
-| `npm run preview:frontend`                        | Preview the built SPA locally after building                              |
-| `npm run test:e2e -- --list --pass-with-no-tests` | Load the Playwright configuration during Stage 1                          |
+| Command                    | Purpose                                                                   |
+| -------------------------- | ------------------------------------------------------------------------- |
+| `npm ci`                   | Install both workspaces from the root lockfile                            |
+| `npm run lint`             | Run ESLint                                                                |
+| `npm run format:check`     | Check formatting with Prettier                                            |
+| `npm run typecheck`        | Type-check both workspaces                                                |
+| `npm test`                 | Run the backend and frontend Vitest suites                                |
+| `npm run build`            | Compile the backend and bundle the frontend into each workspace's `dist/` |
+| `npm run start:backend`    | Run the compiled API after building                                       |
+| `npm run preview:frontend` | Preview the built SPA locally after building                              |
+| `npm run test:e2e`         | Run both browser journeys against the isolated PostgreSQL database        |
 
-Playwright will discover `*.e2e.ts` journeys under `frontend/test/` as they are added. For browser suites, install Chromium with `npx playwright install chromium` and run `npm run test:e2e` from the root. GitHub Actions uses the pinned Node version, clean installation, lint, type checks, the Vitest suites, PostgreSQL constraint tests, and both builds.
+For the browser suite, install Chromium with `npx playwright install chromium`. Export the local `TEST_DATABASE_URL` in the shell, run `npm run db:migrate:test`, then `npm run test:e2e` from the root. Playwright starts dedicated API and Vite processes on ports 3100 and 5174. Set `PLAYWRIGHT_CHANNEL=msedge` to use installed Edge. Set `E2E_SCREENSHOTS_DIR` to a directory to capture the review screens. GitHub Actions includes both browser journeys alongside the Vitest suites and builds. [Frontend integration and screenshots](docs/specifications/FRONTEND.md)
 
 ## PostgreSQL setup
 
@@ -120,6 +120,7 @@ Domain work follows routes → controllers → services → repositories → Pri
 - **Stage 4** — Codex implemented and tested the five protected event routes and documented search semantics, authorization, and database-backed update and deletion rules.
 - **Stage 5** — Codex implemented purchases, seat additions, private booking history, and cancellation. Coordinated PostgreSQL tests checked lock ordering, inventory reconciliation, and rollback. [Booking API and verification](docs/specifications/BOOKINGS.md)
 - **Stage 6** — Codex compared the supplied visual references, authored original SVG illustrations and accessible UI primitives, measured contrast, and verified the development preview. [Design system and review](design/guidelines/DESIGN_SYSTEM.md#9-stage-6-reference-observations)
+- **Stage 7** — Codex built the real customer and Admin journeys, added component and browser tests, and captured responsive screens from the API-backed app. [Frontend integration](docs/specifications/FRONTEND.md)
 
 ### Reflection on workflow impact
 
