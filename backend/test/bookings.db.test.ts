@@ -101,6 +101,110 @@ const readEvent = (id: string) =>
 const readBookings = (eventId: string) =>
   prisma.booking.findMany({ where: { eventId } });
 const invalidQuantities = [0, -1, 1.5, "2", 2_147_483_648] as const;
+const cancel = (id: string, token = owner.token, client = api) =>
+  client
+    .post(`/api/bookings/${id}/cancel`)
+    .set("Authorization", `Bearer ${token}`);
+
+describe("cancellation", () => {
+  it("challenges guests and distinguishes malformed and missing booking IDs", async () => {
+    await api.post(`/api/bookings/${randomUUID()}/cancel`).expect(401);
+    expect((await cancel("invalid").expect(400)).body.error.code).toBe(
+      "INVALID_INPUT",
+    );
+    expect((await cancel(randomUUID()).expect(404)).body.error.code).toBe(
+      "BOOKING_NOT_FOUND",
+    );
+  });
+
+  it("restores the original quantity once and preserves the cancelled record and purchase total", async () => {
+    const target = await event("CANCEL", { availableSeats: 5 });
+    const { body } = await book(target.id, 2).expect(201);
+    const result = await cancel(body.booking.id).expect(200);
+    expect(result.body.booking).toEqual({
+      ...body.booking,
+      status: "CANCELLED",
+    });
+    expect((await cancel(body.booking.id).expect(409)).body.error.code).toBe(
+      "BOOKING_ALREADY_CANCELLED",
+    );
+    expect((await readEvent(target.id)).availableSeats).toBe(5);
+    expect(await readBookings(target.id)).toEqual([
+      expect.objectContaining({
+        id: body.booking.id,
+        quantity: 2,
+        status: "CANCELLED",
+      }),
+    ]);
+  });
+
+  it("refuses both another user and an admin attempting to cancel the owner's booking", async () => {
+    const target = await event("CANCEL-OWNER");
+    const { body } = await book(target.id, 2).expect(201);
+    await cancel(body.booking.id, other.token).expect(403);
+    await cancel(body.booking.id, admin.token).expect(403);
+    expect((await readEvent(target.id)).availableSeats).toBe(0);
+    expect((await readBookings(target.id))[0].status).toBe("CONFIRMED");
+  });
+
+  it("refuses cancellation at the exact start instant and leaves both rows unchanged", async () => {
+    const target = await event("CANCEL-START");
+    const { body } = await book(target.id, 2).expect(201);
+    const atStart = request(
+      createApp({ prisma, jwtKey, now: () => target.startsAt }),
+    );
+    expect(
+      (await cancel(body.booking.id, owner.token, atStart).expect(409)).body
+        .error.code,
+    ).toBe("EVENT_STARTED");
+    expect((await readEvent(target.id)).availableSeats).toBe(0);
+    expect((await readBookings(target.id))[0].status).toBe("CONFIRMED");
+  });
+
+  it("restores to the exact inventory limit after an admin addition", async () => {
+    const target = await event("CANCEL-MAX", { availableSeats: 2_147_483_646 });
+    const { body } = await book(target.id, 1).expect(201);
+    await addSeats(target.id, 1).expect(200);
+    await cancel(body.booking.id).expect(200);
+    expect((await readEvent(target.id)).availableSeats).toBe(2_147_483_647);
+  });
+
+  it("keeps the booking confirmed when an out-of-band inventory value prevents restoration", async () => {
+    const target = await event("CANCEL-OVERFLOW");
+    const { body } = await book(target.id, 2).expect(201);
+    await prisma.event.update({
+      where: { id: target.id },
+      data: { availableSeats: 2_147_483_647 },
+    });
+    expect((await cancel(body.booking.id).expect(409)).body.error.code).toBe(
+      "INVENTORY_LIMIT",
+    );
+    expect((await readEvent(target.id)).availableSeats).toBe(2_147_483_647);
+    expect((await readBookings(target.id))[0].status).toBe("CONFIRMED");
+  });
+
+  it("allows just one of two cancellations queued for the same booking", async () => {
+    const target = await event("CANCEL-RACE", { availableSeats: 5 });
+    const { body } = await book(target.id, 2).expect(201);
+    expect((await readEvent(target.id)).availableSeats).toBe(3);
+    const replies = await overlapOnEvent(target.id, () => [
+      cancel(body.booking.id, owner.token, left),
+      cancel(body.booking.id, owner.token, right),
+    ]);
+    expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect(replies.find(({ status }) => status === 409)?.body.error.code).toBe(
+      "BOOKING_ALREADY_CANCELLED",
+    );
+    expect((await readEvent(target.id)).availableSeats).toBe(5);
+    expect(await readBookings(target.id)).toEqual([
+      expect.objectContaining({
+        id: body.booking.id,
+        quantity: 2,
+        status: "CANCELLED",
+      }),
+    ]);
+  });
+});
 const addSeats = (
   id: string,
   seats: unknown,
