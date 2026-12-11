@@ -119,6 +119,7 @@ Domain work follows routes → controllers → services → repositories → Pri
 - **Stage 3** — Codex implemented and tested registration, login, JWT verification, role checks, and authentication throttling, and documented the browser session contract.
 - **Stage 4** — Codex implemented and tested the five protected event routes and documented search semantics, authorization, and database-backed update and deletion rules.
 - **Stage 5** — Codex implemented purchases, seat additions, private booking history, and cancellation. Coordinated PostgreSQL tests checked lock ordering, inventory reconciliation, and rollback. [Booking API and verification](docs/specifications/BOOKINGS.md)
+- **Stage 6** — Codex compared the supplied visual references, authored original SVG illustrations and accessible UI primitives, measured contrast, and verified the development preview. [Design system and review](design/guidelines/DESIGN_SYSTEM.md#9-stage-6-reference-observations)
 
 ### Reflection on workflow impact
 

@@ -1,0 +1,49 @@
+@theme static {
+  --font-sans: "DM Sans Variable", system-ui, sans-serif;
+  --font-serif: "Lora Variable", Georgia, serif;
+  --color-surface: #ffffff;
+  --color-canvas: #f6faf8;
+  --color-mint: #e8fff5;
+  --color-cyan: #d9f0f4;
+  --color-pastel-lime: #eaf4cc;
+  --color-navy: #0e1d30;
+  --color-ink: #141414;
+  --color-muted: #455c58;
+  --color-action: #034d43;
+  --color-action-hover: #013d35;
+  --color-on-action: #ffffff;
+  --color-accent: #d1ff78;
+  --color-focus-ring: #2251a2;
+  --color-focus-gap: #ffffff;
+  --color-divider: #c9d8d4;
+  --color-control: #657e77;
+  --color-disabled: #e6eeeb;
+  --color-disabled-ink: #455c58;
+  --color-success: #145239;
+  --color-success-bg: #e0f4e8;
+  --color-warning: #654600;
+  --color-warning-bg: #fff2c8;
+  --color-error: #912326;
+  --color-error-bg: #ffe8e7;
+  --spacing: 0.25rem;
+  --container-content: 72rem;
+  --container-dialog: 28rem;
+  --radius-card: 1.5rem;
+  --radius-field: 0.75rem;
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+}
+
+@layer base {
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+  :where(a, button, input, dialog):focus-visible {
+    outline: 3px solid var(--color-focus-ring);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px var(--color-focus-gap);
+  }
+}

@@ -4,7 +4,7 @@
 Create an independent event ticket booking application inspired by Incubyte's editorial, human-centered visual language. Avoid a generic SaaS dashboard aesthetic and avoid implying official affiliation.
 
 Reference website: https://incubyte.co/
-Reference images: `design/references/` (all six screenshots supplied by the project owner).
+Reference images: `design/references/` (seven PNG screenshots in the supplied folder).
 Inspect the actual screenshots before implementing or modifying UI. The palette and typography below are proposed approximations from planning, not verified official brand specifications. Refine them against the references and publicly accessible styles where appropriate; document changes.
 
 ## 2. Design tokens
@@ -68,3 +68,54 @@ Before completing any frontend change:
 7. Document approved design changes and capture representative application screenshots for submission.
 
 Avoid excessive gradients, gratuitous animation, generic stock illustrations, inconsistent icon sets and unnecessary visual clutter. Prioritize clarity, usability and consistency over decoration.
+
+## 9. Stage 6 reference observations
+
+All seven captures were inspected before drawing the Stage 6 assets. The screenshots show desktop-width layouts. Mobile behavior below is EventCraft’s adaptation.
+
+| Screenshot | Direct observation | EventCraft choice |
+| --- | --- | --- |
+| [230526](../references/Screenshot%202026-12-10%20230526.png) | Mint hero, dark teal editorial serif heading, generous spacing, white capsule navigation and a separate lime arrow accent. | Mint introduction, rounded navigation and a teal booking button with a lime icon inset. |
+| [230542](../references/Screenshot%202026-12-10%20230542.png) | Three slim-bordered cards with pastel illustration panels, dark outlined artwork, serif card headings and smaller sans-serif descriptions. | Separate illustration and content panels with original concert art. Keep the date, venue, price and availability in text. |
+| [230550](../references/Screenshot%202026-12-10%20230550.png) | A navy feature section uses white serif text and a cream inset with a faint grid. | Keep navy as a high-contrast text and dark-surface option. Use quiet geometric texture inside artwork. |
+| [230559](../references/Screenshot%202026-12-10%20230559.png) | Aligned cards use lime, mint and cyan geometric panels. Borders and spacing separate the cards. | Use an original quarter-arc grid in the concert illustration and retain subtle card dividers. |
+| [230611](../references/Screenshot%202026-12-10%20230611.png) | Deep teal framing, pale mint editorial cards, thumbnail geometry and an arrow paired with an action. | Pair teal outlines and a lime accent with a booking label. Give the full button one keyboard stop. |
+| [230620](../references/Screenshot%202026-12-10%20230620.png) | Pastel cyan side-by-side panels and thin geometric line patterns sit above a lighter editorial section. | Use cyan as the concert art surface and a restrained line pattern around the empty-bookings tickets. Stack companion content on narrow screens. |
+| [230632](../references/Screenshot%202026-12-10%20230632.png) | Dark footer, compact navigation groups, and a white pill-shaped input paired with a teal/lime action. | Use a persistent filter label, stronger control border, and a white input that expands to the available width. |
+
+## 10. Implemented foundations
+
+[Tailwind CSS 4.3 theme](../../frontend/src/styles/theme.css) defines the reusable `--color-*`, `--font-*`, `--container-*`, `--breakpoint-*`, and radius tokens. The supplied teal, navy, lime, mint, cyan, pastel lime, ink and border values are retained as approximations. Surface white is a neutral choice. The canvas, muted ink, action hover, field border, focus, disabled, and status colors are EventCraft additions picked for legibility.
+
+- **Type.** Lora Variable 600 for editorial headings. DM Sans Variable for body, navigation and controls. Display is 36–64 px, section titles 24–32 px, card titles 20 px, body 16 px, and compact labels 13–14 px.
+- **Layout.** Use the 4 px spacing unit, 16–32 px viewport gutters, a 72 rem content maximum and a 28 rem dialog maximum. Breakpoints are 40, 48 and 64 rem. The preview stacks through 47.99 rem and switches to a two-column layout at 48 rem. Keep navigation links visible and allow them to wrap.
+- **Shape.** Cards and panels use a 24 px radius, input controls 12 px, and action pills a fully rounded radius. Use dividers on panels and the darker control border on fields.
+- **Interaction.** Actions use a 44 px minimum height, a darker enabled hover, and a blue three-pixel keyboard outline with a white gap. Loading and disabled actions use native disabled behavior with readable text. Pending actions expose `aria-busy` and reduce animation with the system setting. Status badges carry icon and text. Inputs carry persistent labels and associate errors with the input. Native modal dialogs support Escape, contained keyboard focus and focus restoration; the safe action appears first.
+- **Artwork and fonts.** Lora and DM Sans variable files are available through the installed Fontsource packages and use SIL OFL 1.1. These are editorial approximations of the reference typography. Functional icons use Lucide React with a consistent 1.75 stroke in the preview. [Asset and license sources](ASSET_SOURCES.md)
+
+### Measured contrast
+
+Ratios use relative luminance from the implemented sRGB token values.
+
+| Pair | Ratio |
+| --- | ---: |
+| Ink on white | 18.42:1 |
+| Muted text on white / mint / canvas | 7.18 / 6.86 / 6.82:1 |
+| White on teal action / hover teal | 9.78 / 12.21:1 |
+| Teal icon on lime | 8.52:1 |
+| Lime against white | 1.15:1 |
+| Field border against white | 4.37:1 |
+| Blue keyboard ring against white / mint / canvas | 7.59 / 7.25 / 7.21:1 |
+| Disabled label against disabled surface | 6.08:1 |
+| Success / warning / error text against matching tint | 7.96 / 7.73 / 7.26:1 |
+
+Use lime as an accent with teal foreground, inside a teal action or with a sufficiently contrasting boundary. The white/lime edge is too subtle to identify a control. Keep the darker border for inputs and reserve the soft divider for nonessential separation.
+
+### Review preview
+
+Run `npm run dev:frontend` and open `/design-preview`. The development route supplies a representative concert card, a functional search field, a keyboard-accessible confirmation dialog, and loading, disabled, status and empty states for review.
+
+- [Desktop preview with keyboard focus](../previews/stage-6-desktop.png)
+- [Mobile preview](../previews/stage-6-mobile.png)
+
+Edge verification at 375, 768 and 1440 px confirmed local font loads, image loads, no horizontal overflow, filtering, disabled and busy controls, reduced motion, visible keyboard focus, the safe initial dialog focus, Escape, focus restoration and successful confirmation feedback. The preview test failed before the route existed in `9ea5269` and passed after implementation. Formatting, lint, type checks, three smoke and preview tests, 119 PostgreSQL tests, and both builds passed locally.
