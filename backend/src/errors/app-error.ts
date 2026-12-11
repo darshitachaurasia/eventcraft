@@ -10,6 +10,8 @@ const statuses = {
   EVENT_HAS_BOOKINGS: 409,
   INSUFFICIENT_SEATS: 409,
   INVENTORY_LIMIT: 409,
+  BOOKING_NOT_FOUND: 404,
+  BOOKING_ALREADY_CANCELLED: 409,
 } as const;
 
 export class AppError extends Error {

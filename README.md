@@ -1,6 +1,6 @@
 # EventCraft
 
-EventCraft is an event ticket booking system for the Incubyte assessment. The current app includes a minimal home page, PostgreSQL persistence, registration and login, and protected event discovery and management APIs.
+EventCraft is an event ticket booking system for the Incubyte assessment. The current app includes a minimal home page, PostgreSQL persistence, registration and login, and protected event and booking APIs.
 
 ## Local setup
 
@@ -118,6 +118,7 @@ Domain work follows routes → controllers → services → repositories → Pri
 - **Stage 2** — Codex drafted persistence decisions, wrote the constraint tests, implemented the Prisma schema and migration, and verified them against PostgreSQL.
 - **Stage 3** — Codex implemented and tested registration, login, JWT verification, role checks, and authentication throttling, and documented the browser session contract.
 - **Stage 4** — Codex implemented and tested the five protected event routes and documented search semantics, authorization, and database-backed update and deletion rules.
+- **Stage 5** — Codex implemented purchases, seat additions, private booking history, and cancellation. Coordinated PostgreSQL tests checked lock ordering, inventory reconciliation, and rollback. [Booking API and verification](docs/specifications/BOOKINGS.md)
 
 ### Reflection on workflow impact
 

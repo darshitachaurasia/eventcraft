@@ -8,5 +8,6 @@ export function createBookingRouter(
   const router = Router();
   router.use(authenticate);
   router.get("/me", bookings.list);
+  router.post("/:id/cancel", bookings.cancel);
   return router;
 }

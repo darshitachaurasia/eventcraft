@@ -2,7 +2,7 @@ import type { RequestHandler } from "express";
 import { authenticatedUser } from "../middleware/authentication.ts";
 import type { BookingDetails } from "../repositories/bookings.ts";
 import type { createBookingService } from "../services/bookings.ts";
-import { parseTickets } from "../validators/bookings.ts";
+import { parseBookingId, parseTickets } from "../validators/bookings.ts";
 import { parseEventId } from "../validators/events.ts";
 
 function publicBooking({
@@ -47,5 +47,15 @@ export function createBookingController(
       .json({ bookings: result.map(publicBooking) });
   };
 
-  return { book, list };
+  const cancel: RequestHandler = async (req, res) => {
+    const booking = await bookings.cancel(
+      parseBookingId(req.params.id),
+      authenticatedUser(req).id,
+    );
+    res
+      .set("Cache-Control", "no-store")
+      .json({ booking: publicBooking(booking) });
+  };
+
+  return { book, list, cancel };
 }
