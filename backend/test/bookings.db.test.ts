@@ -34,24 +34,23 @@ let owner: { id: string; token: string };
 let other: { id: string; token: string };
 let admin: { id: string; token: string };
 
+async function actor(label: string, role: "USER" | "ADMIN" = "USER") {
+  const { id } = await prisma.user.create({
+    data: {
+      email: `${prefix.toLowerCase()}-${label}@example.test`,
+      passwordHash: "fixture",
+      role,
+    },
+  });
+  return { id, token: issueAccessToken(id, jwtKey) };
+}
+
 beforeAll(async () => {
-  const accounts = [
-    { label: "owner", role: "USER" },
-    { label: "other", role: "USER" },
-    { label: "admin", role: "ADMIN" },
-  ] as const;
-  [owner, other, admin] = await Promise.all(
-    accounts.map(async ({ label, role }) => {
-      const { id } = await prisma.user.create({
-        data: {
-          email: `${prefix.toLowerCase()}-${label}@example.test`,
-          passwordHash: "fixture",
-          role,
-        },
-      });
-      return { id, token: issueAccessToken(id, jwtKey) };
-    }),
-  );
+  [owner, other, admin] = await Promise.all([
+    actor("owner"),
+    actor("other"),
+    actor("admin", "ADMIN"),
+  ]);
 });
 
 afterAll(async () => {
@@ -434,13 +433,17 @@ describe("my bookings", () => {
 
   it("shows only the caller's bookings, including cancelled records, newest first with an ID tie-break", async () => {
     const target = await event("HISTORY", { availableSeats: 5 });
+    const [historyOwner, historyOther] = await Promise.all([
+      actor("history-owner"),
+      actor("history-other"),
+    ]);
     const [mine, theirs] = [
-      (await book(target.id, 2).expect(201)).body.booking,
-      (await book(target.id, 1, other.token).expect(201)).body.booking,
+      (await book(target.id, 2, historyOwner.token).expect(201)).body.booking,
+      (await book(target.id, 1, historyOther.token).expect(201)).body.booking,
     ];
     const fixture = {
       eventId: target.id,
-      ownerId: owner.id,
+      ownerId: historyOwner.id,
       quantity: 1,
       unitPrice: "300.00",
       totalPrice: "300.00",
@@ -458,7 +461,7 @@ describe("my bookings", () => {
       data: { ticketPrice: "650.00", name: "Evening Jazz Encore" },
     });
 
-    const response = await history(owner.token).expect(200);
+    const response = await history(historyOwner.token).expect(200);
     const orderedIds = [mine.id as string, cancelled.id]
       .sort()
       .reverse()
@@ -485,8 +488,8 @@ describe("my bookings", () => {
       status: "CANCELLED",
       totalPrice: "300.00",
     });
-    expect((await history(other.token).expect(200)).body.bookings).toEqual([
-      expect.objectContaining({ id: theirs.id }),
-    ]);
+    expect(
+      (await history(historyOther.token).expect(200)).body.bookings,
+    ).toEqual([expect.objectContaining({ id: theirs.id })]);
   });
 });

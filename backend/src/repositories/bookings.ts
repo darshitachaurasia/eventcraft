@@ -1,4 +1,4 @@
-import type { Prisma } from "../../prisma/generated/client.ts";
+import type { Prisma, PrismaClient } from "../../prisma/generated/client.ts";
 
 const bookingDetails = {
   id: true,
@@ -23,8 +23,15 @@ export type BookingDetails = Prisma.BookingGetPayload<{
   select: typeof bookingDetails;
 }>;
 
-export function createBookingRepository() {
+export function createBookingRepository(prisma: PrismaClient) {
   return {
+    listForOwner(ownerId: string) {
+      return prisma.booking.findMany({
+        where: { ownerId },
+        orderBy: [{ bookedAt: "desc" }, { id: "desc" }],
+        select: bookingDetails,
+      });
+    },
     create(
       tx: Prisma.TransactionClient,
       data: Prisma.BookingUncheckedCreateInput,

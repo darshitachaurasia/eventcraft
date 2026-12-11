@@ -34,8 +34,18 @@ export function createBookingController(
       authenticatedUser(req).id,
       parseTickets(req.body),
     );
-    res.status(201).json({ booking: publicBooking(booking) });
+    res
+      .set("Cache-Control", "no-store")
+      .status(201)
+      .json({ booking: publicBooking(booking) });
   };
 
-  return { book };
+  const list: RequestHandler = async (req, res) => {
+    const result = await bookings.listForOwner(authenticatedUser(req).id);
+    res
+      .set("Cache-Control", "no-store")
+      .json({ bookings: result.map(publicBooking) });
+  };
+
+  return { book, list };
 }

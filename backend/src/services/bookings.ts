@@ -13,6 +13,9 @@ export function createBookingService(
   now: () => Date = () => new Date(),
 ) {
   return {
+    listForOwner(ownerId: string) {
+      return bookings.listForOwner(ownerId);
+    },
     book(eventId: string, ownerId: string, tickets: number) {
       return events.transaction(async (tx) => {
         const event = await events.lockEvent(tx, eventId);
