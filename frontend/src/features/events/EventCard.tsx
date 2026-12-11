@@ -10,9 +10,10 @@ interface EventCardProps {
   venue: string;
   priceLabel: string;
   availableSeats: number;
-  artwork: { src: string; alt: string };
+  artwork?: { src: string; alt: string };
   onBook: () => void;
   pending?: boolean;
+  started?: boolean;
 }
 
 export function EventCard({
@@ -26,17 +27,26 @@ export function EventCard({
   artwork,
   onBook,
   pending,
+  started = false,
 }: EventCardProps) {
   return (
     <article className="ec-event-card">
       <div className="ec-event-art">
-        <img src={artwork.src} alt={artwork.alt} />
+        {artwork ? (
+          <img src={artwork.src} alt={artwork.alt} />
+        ) : (
+          <div className="h-24 bg-pastel-lime" aria-hidden="true" />
+        )}
         <span>{category}</span>
       </div>
       <div className="ec-event-content">
         <div className="ec-event-heading">
           <h3>{name}</h3>
-          <StatusBadge status={availableSeats > 0 ? "available" : "soldOut"} />
+          <StatusBadge
+            status={
+              started ? "started" : availableSeats > 0 ? "available" : "soldOut"
+            }
+          />
         </div>
         <ul className="ec-event-meta">
           <li>
@@ -57,15 +67,17 @@ export function EventCard({
           </div>
           <Button
             arrow
-            disabled={availableSeats === 0}
+            disabled={started || availableSeats === 0}
             pending={pending}
             onClick={onBook}
           >
             {pending
               ? "Booking…"
-              : availableSeats > 0
-                ? "Book tickets"
-                : "Sold out"}
+              : started
+                ? "Event started"
+                : availableSeats > 0
+                  ? "Book tickets"
+                  : "Sold out"}
           </Button>
         </div>
       </div>

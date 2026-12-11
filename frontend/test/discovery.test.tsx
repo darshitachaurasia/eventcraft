@@ -8,6 +8,22 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "../src/app/App";
 
+// jsdom has no native dialog methods. Focus and modal behavior are verified in Playwright.
+Object.defineProperties(HTMLDialogElement.prototype, {
+  showModal: {
+    value(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
+    configurable: true,
+  },
+  close: {
+    value(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+    },
+    configurable: true,
+  },
+});
+
 const fixture = {
   id: "event-1",
   code: "JAZZ",

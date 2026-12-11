@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 
 const statuses = {
+  started: { label: "Started", Icon: CircleMinus, tone: "neutral" },
   available: { label: "Available", Icon: Ticket, tone: "success" },
   confirmed: { label: "Confirmed", Icon: CircleCheck, tone: "success" },
   cancelled: { label: "Cancelled", Icon: CircleMinus, tone: "neutral" },

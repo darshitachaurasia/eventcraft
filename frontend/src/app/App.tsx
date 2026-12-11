@@ -5,6 +5,7 @@ import { AppLayout } from "../components/layout/AppLayout";
 import { AuthPage } from "../features/auth/AuthPage";
 import { RequireSession } from "../features/auth/RequireSession";
 import { SessionProvider } from "../features/auth/session";
+import { EventsPage } from "../features/events/EventsPage";
 import { HomePage } from "../pages/HomePage";
 
 const DesignPreview = import.meta.env.DEV
@@ -34,7 +35,7 @@ export function App() {
                 element={<AuthPage key="register" register />}
               />
               <Route element={<RequireSession />}>
-                <Route path="/events" element={<h1>Upcoming events</h1>} />
+                <Route path="/events" element={<EventsPage />} />
                 <Route path="/bookings" element={<h1>My bookings</h1>} />
               </Route>
               <Route element={<RequireSession admin />}>

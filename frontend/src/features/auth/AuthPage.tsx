@@ -1,5 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router";
 import { Button } from "../../components/ui/Button";
 import { Feedback } from "../../components/ui/Feedback";
@@ -24,40 +23,16 @@ export function AuthPage({ register = false }: { register?: boolean }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [validation, setValidation] = useState("");
-  const mutation = useMutation({
-    mutationFn: async (credentials: { email: string; password: string }) => {
-      if (register) {
-        await api<{ user: User }>("/api/auth/register", {
-          method: "POST",
-          body: credentials,
-        });
-        return null;
-      }
-      return api<LoginResult>("/api/auth/login", {
-        method: "POST",
-        body: credentials,
-      });
-    },
-    onSuccess: (result) => {
-      if (result) {
-        begin(result);
-        navigate(destination(from, result.user.role), { replace: true });
-      } else {
-        navigate("/login", {
-          replace: true,
-          state: { from, registered: true },
-        });
-      }
-    },
-  });
+  const [pending, setPending] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => active.current?.abort(), []);
 
   if (session)
     return <Navigate to={destination(from, session.user.role)} replace />;
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (mutation.isPending) return;
-    mutation.reset();
+    if (active.current) return;
     const normalized = email.trim().toLowerCase();
     if (
       !/^[!-~]+$/.test(normalized) ||
@@ -76,7 +51,35 @@ export function AuthPage({ register = false }: { register?: boolean }) {
       return;
     }
     setValidation("");
-    mutation.mutate({ email: normalized, password });
+    const controller = new AbortController();
+    active.current = controller;
+    setPending(true);
+    const options = {
+      method: "POST" as const,
+      body: { email: normalized, password },
+      signal: controller.signal,
+    };
+    try {
+      if (register) {
+        await api<{ user: User }>("/api/auth/register", options);
+        if (!controller.signal.aborted)
+          navigate("/login", {
+            replace: true,
+            state: { from, registered: true },
+          });
+      } else {
+        const result = await api<LoginResult>("/api/auth/login", options);
+        if (!controller.signal.aborted) {
+          begin(result);
+          navigate(destination(from, result.user.role), { replace: true });
+        }
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) setValidation(errorMessage(error));
+    } finally {
+      active.current = null;
+      if (!controller.signal.aborted) setPending(false);
+    }
   }
 
   const title = register ? "Create an account" : "Sign in";
@@ -110,12 +113,8 @@ export function AuthPage({ register = false }: { register?: boolean }) {
               : undefined
           }
         />
-        {(validation || mutation.error) && (
-          <Feedback tone="error">
-            {validation || errorMessage(mutation.error)}
-          </Feedback>
-        )}
-        <Button type="submit" pending={mutation.isPending}>
+        {validation && <Feedback tone="error">{validation}</Feedback>}
+        <Button type="submit" pending={pending}>
           {title}
         </Button>
       </form>
