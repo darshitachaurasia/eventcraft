@@ -1,0 +1,116 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { App } from "../src/app/App";
+
+const fixture = {
+  id: "event-1",
+  code: "JAZZ",
+  name: "Evening Jazz",
+  venue: "River Hall",
+  category: "Concert",
+  startsAt: "2035-04-06T12:00:00Z",
+  ticketPrice: "500.00",
+  availableSeats: 3,
+};
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
+});
+
+async function discover() {
+  window.history.replaceState(null, "", "/events");
+  const fetcher = vi.fn(async (path: string) => {
+    if (path === "/api/auth/login")
+      return Response.json({
+        user: { id: "reader", email: "reader@example.test", role: "USER" },
+        accessToken: "token",
+        expiresIn: 900,
+      });
+    if (path.endsWith("/book")) throw new TypeError("Disconnected");
+    return Response.json({ events: [fixture] });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(<App />);
+  await screen.findByRole("heading", { name: "Sign in" });
+  fireEvent.change(screen.getByLabelText("Email"), {
+    target: { value: "reader@example.test" },
+  });
+  fireEvent.change(screen.getByLabelText("Password"), {
+    target: { value: "test password phrase" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  await screen.findByRole("heading", { name: fixture.name });
+  return fetcher;
+}
+
+it("submits combined API filters and clears them", async () => {
+  const fetcher = await discover();
+  fireEvent.change(screen.getByLabelText("Name"), {
+    target: { value: "Jazz" },
+  });
+  fireEvent.change(screen.getByLabelText("Venue"), {
+    target: { value: "River" },
+  });
+  fireEvent.change(screen.getByLabelText("Category"), {
+    target: { value: "Concert" },
+  });
+  fireEvent.change(screen.getByLabelText("Start date (UTC)"), {
+    target: { value: "2035-04-06" },
+  });
+  fireEvent.change(screen.getByLabelText("End date (UTC)"), {
+    target: { value: "2035-04-07" },
+  });
+  fireEvent.change(screen.getByLabelText("Minimum price (₹)"), {
+    target: { value: "0" },
+  });
+  fireEvent.change(screen.getByLabelText("Maximum price (₹)"), {
+    target: { value: "500" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+  expect(fetcher).toHaveBeenCalledWith(
+    "/api/events/search?name=Jazz&venue=River&category=Concert&startDate=2035-04-06&endDate=2035-04-07&minPrice=0&maxPrice=500",
+    expect.anything(),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(screen.getByLabelText("Name")).toHaveProperty("value", "");
+});
+
+it("shows an exact total and sends one purchase after an uncertain response", async () => {
+  const fetcher = await discover();
+  fireEvent.click(screen.getByRole("button", { name: "Book tickets" }));
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.change(within(dialog).getByLabelText("Ticket quantity"), {
+    target: { value: "2" },
+  });
+  expect(within(dialog).getByText("₹1,000.00")).toBeTruthy();
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Confirm booking" }),
+  );
+  await within(dialog).findByText(/could not confirm the outcome/i);
+  expect(
+    within(dialog).getByRole("button", { name: "Confirm booking" }),
+  ).toHaveProperty("disabled", true);
+  expect(
+    fetcher.mock.calls.filter(([path]) => path.endsWith("/book")),
+  ).toHaveLength(1);
+});
+
+it("disables booking when the open page reaches the event start", async () => {
+  const clock = vi
+    .spyOn(Date, "now")
+    .mockReturnValue(Date.parse(fixture.startsAt) - 1000);
+  await discover();
+  clock.mockReturnValue(Date.parse(fixture.startsAt));
+  fireEvent.focus(window);
+  expect(
+    await screen.findByRole("button", { name: "Event started" }),
+  ).toHaveProperty("disabled", true);
+});
