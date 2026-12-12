@@ -5,7 +5,7 @@ import bcrypt from "bcrypt";
 import express from "express";
 import jwt from "jsonwebtoken";
 import request from "supertest";
-import { afterAll, beforeEach, expect, it } from "vitest";
+import { afterAll, beforeEach, expect, it, vi } from "vitest";
 import { PrismaClient } from "../prisma/generated/client.ts";
 import { localDatabaseUrl } from "../prisma/local-target.ts";
 import { createApp } from "../src/app.ts";
@@ -48,6 +48,48 @@ const login = (email: string, suppliedPassword = password) =>
   request(app)
     .post("/api/auth/login")
     .send({ email, password: suppliedPassword });
+
+it.each([
+  ["malformed JSON", "application/json", 400, "INVALID_INPUT"],
+  [
+    "unsupported charset",
+    "application/json; charset=iso-8859-1",
+    415,
+    "UNSUPPORTED_MEDIA_TYPE",
+  ],
+])(
+  "rejects %s without exposing credentials in responses or logs",
+  async (_case, contentType, status, code) => {
+    const secret = "stage-nine-password-canary";
+    const bearer = "stage-nine-token-canary";
+    const streams = [
+      vi.spyOn(process.stdout, "write"),
+      vi.spyOn(process.stderr, "write"),
+    ];
+    try {
+      const result = await request(app)
+        .post("/api/auth/login")
+        .set("Content-Type", contentType)
+        .set("Authorization", `Bearer ${bearer}`)
+        .send(`{"password":"${secret}",`);
+      expect(result.status).toBe(status);
+      expect(result.body).toEqual({
+        error: { code, message: expect.any(String) },
+      });
+      expect(result.headers["cache-control"]).toBe("no-store");
+      const output = [
+        result.text,
+        ...streams.flatMap((stream) =>
+          stream.mock.calls.map(([chunk]) => String(chunk)),
+        ),
+      ].join("\n");
+      expect(output).not.toContain(secret);
+      expect(output).not.toContain(bearer);
+    } finally {
+      for (const stream of streams) stream.mockRestore();
+    }
+  },
+);
 
 it("registers a normalized account, persists a bcrypt hash and returns only public fields", async () => {
   const email = emailFor("register");
