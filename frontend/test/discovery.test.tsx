@@ -41,7 +41,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-async function discover(mode: "network" | "inventory" = "network") {
+async function discover(mode: "network" | "inventory" | "empty" = "network") {
   window.history.replaceState(null, "", "/events");
   let availableSeats = fixture.availableSeats;
   const fetcher = vi.fn(async (path: string) => {
@@ -64,7 +64,12 @@ async function discover(mode: "network" | "inventory" = "network") {
         { status: 409 },
       );
     }
-    return Response.json({ events: [{ ...fixture, availableSeats }] });
+    return Response.json({
+      events:
+        mode === "empty" || path.includes("name=Unavailable")
+          ? []
+          : [{ ...fixture, availableSeats }],
+    });
   });
   vi.stubGlobal("fetch", fetcher);
   render(<App />);
@@ -76,7 +81,8 @@ async function discover(mode: "network" | "inventory" = "network") {
     target: { value: "test password phrase" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-  await screen.findByRole("heading", { name: fixture.name });
+  if (mode !== "empty")
+    await screen.findByRole("heading", { name: fixture.name });
   return fetcher;
 }
 
@@ -110,6 +116,36 @@ it("submits combined API filters and clears them", async () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
   expect(screen.getByLabelText("Name")).toHaveProperty("value", "");
+});
+
+it("distinguishes an empty catalogue from a filtered search with no matches", async () => {
+  await discover("empty");
+  await screen.findByRole("heading", { name: "No upcoming events" });
+  fireEvent.change(screen.getByLabelText("Name"), {
+    target: { value: "Unavailable" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+  const heading = await screen.findByRole("heading", {
+    name: "No matching events",
+  });
+  fireEvent.click(
+    within(heading.closest("section")!).getByRole("button", {
+      name: "Reset search",
+    }),
+  );
+  expect(screen.getByLabelText("Name")).toHaveProperty("value", "");
+});
+
+it("restores applied filters after opening My bookings", async () => {
+  await discover();
+  fireEvent.change(screen.getByLabelText("Name"), {
+    target: { value: "Jazz" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Apply filters" }));
+  await screen.findByRole("heading", { name: fixture.name });
+  fireEvent.click(screen.getByRole("link", { name: "My bookings" }));
+  fireEvent.click(screen.getByRole("link", { name: "Events" }));
+  expect(screen.getByLabelText("Name")).toHaveProperty("value", "Jazz");
 });
 
 it("refreshes stale inventory after a conflict and requires a valid new quantity", async () => {

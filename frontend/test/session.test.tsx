@@ -86,4 +86,7 @@ it("clears a session when the protected API rejects its token", async () => {
     expect(window.location.pathname).toBe("/login");
   });
   expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+  expect(screen.getByRole("status").textContent).toContain(
+    "Your session ended",
+  );
 });
