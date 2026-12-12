@@ -50,8 +50,10 @@ async function removeFixture(db: Client, code: string, ...emails: string[]) {
 
 test("register, sign in, discover, book multiple tickets and cancel", async ({
   page,
+  request,
 }) => {
   const fixture = data("GUEST");
+  const second = data("SECOND");
   const db = new Client({ connectionString: process.env.TEST_DATABASE_URL });
   await db.connect();
   try {
@@ -172,10 +174,43 @@ test("register, sign in, discover, book multiple tickets and cancel", async ({
     ]);
     await page.getByRole("link", { name: "Events", exact: true }).click();
     await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Jazz");
+    const registration = await request.post("/api/auth/register", {
+      data: { email: second.email, password: second.password },
+    });
+    expect(registration.status()).toBe(201);
+    await page.getByRole("link", { name: "My bookings", exact: true }).click();
+    await expect(page.getByText("Cancelled", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Sign out" }).click();
+    let releaseHistory!: () => void;
+    const pendingHistory = new Promise<void>((resolve) => {
+      releaseHistory = resolve;
+    });
+    await page.route(
+      "**/api/bookings/me",
+      async (route) => {
+        await pendingHistory;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await fillCredentials(page, second.email, second.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    try {
+      await expect(page.getByRole("status")).toHaveText(/loading bookings/i);
+      await expect(page.getByText("Cancelled", { exact: true })).toHaveCount(0);
+      await expect(
+        page.getByRole("heading", { name: "Evening Jazz" }),
+      ).toHaveCount(0);
+    } finally {
+      releaseHistory();
+    }
+    await expect(
+      page.getByRole("heading", { name: "No bookings yet" }),
+    ).toBeVisible();
     await page.reload();
     await expect(page).toHaveURL(/\/login$/);
   } finally {
-    await removeFixture(db, fixture.code, fixture.email);
+    await removeFixture(db, fixture.code, fixture.email, second.email);
   }
 });
 

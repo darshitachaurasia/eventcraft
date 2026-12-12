@@ -219,12 +219,15 @@ const addSeats = (
 async function overlapOnEvent(
   id: string,
   start: () => [request.Test, request.Test],
+  prepare?: (blocker: Client) => Promise<unknown>,
 ) {
   const blocker = new Client({ connectionString });
   await blocker.connect();
   try {
     await blocker.query("BEGIN");
     await blocker.query("SELECT id FROM events WHERE id = $1 FOR UPDATE", [id]);
+    await prepare?.(blocker);
+    let release = "ROLLBACK";
     let earlyStatus: number | undefined;
     const inFlight = Promise.all(
       start().map((pending) =>
@@ -254,8 +257,9 @@ async function overlapOnEvent(
         waiting,
         `Expected two independent lock waiters; early HTTP status: ${earlyStatus}`,
       ).toBe(2);
+      if (prepare) release = "COMMIT";
     } finally {
-      await blocker.query("ROLLBACK");
+      await blocker.query(release);
       await inFlight;
     }
     return await inFlight;
@@ -399,6 +403,36 @@ describe("booking tickets", () => {
       quantity: 1,
       status: "CONFIRMED",
     });
+  });
+
+  it("reads the committed price after waiting for an overlapping event edit", async () => {
+    const target = await event("EDIT-RACE");
+    const [purchase, addition] = await overlapOnEvent(
+      target.id,
+      () => [
+        book(target.id, 2, owner.token, left),
+        addSeats(target.id, 1, admin.token, right),
+      ],
+      (editor) =>
+        editor.query("UPDATE events SET ticket_price = $1 WHERE id = $2", [
+          "650.00",
+          target.id,
+        ]),
+    );
+    expect(purchase.status).toBe(201);
+    expect(addition.status).toBe(200);
+    expect(purchase.body.booking).toMatchObject({
+      unitPrice: "650.00",
+      totalPrice: "1300.00",
+    });
+    expect(await readBookings(target.id)).toEqual([
+      expect.objectContaining({
+        ownerId: owner.id,
+        quantity: 2,
+        status: "CONFIRMED",
+      }),
+    ]);
+    expect((await readEvent(target.id)).availableSeats).toBe(1);
   });
 
   it("rolls back the seat decrement if the booking insert fails after it", async () => {
