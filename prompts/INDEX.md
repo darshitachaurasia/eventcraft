@@ -7,6 +7,7 @@
 | Stage 1 — architecture and runnable scaffold (approved) | Codex | Pending — shared Codex conversation | Same original conversation as stage 0. Preserve the complete history once. |
 | Stage 2 — PostgreSQL persistence | Codex | Pending — shared Codex conversation | Same original conversation as stages 0 and 1. |
 | Stage 8 — UX and accessibility review | Codex | Pending — shared Codex conversation | The original session link or native export is still needed. |
+| Stage 9 — QA and CI | Codex | Pending — shared Codex conversation | The original session link or native export is still needed. |
 
 Add an entry for every AI session used on the assessment. Link to its record in [raw/](raw/) and mark any missing evidence or unverified access in the index. Check that public links are safe to disclose and accessible to reviewers before submission.
 

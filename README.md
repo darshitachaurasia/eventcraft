@@ -122,6 +122,7 @@ Domain work follows routes → controllers → services → repositories → Pri
 - **Stage 6** — Codex compared the supplied visual references, authored original SVG illustrations and accessible UI primitives, measured contrast, and verified the development preview. [Design system and review](design/guidelines/DESIGN_SYSTEM.md#9-stage-6-reference-observations)
 - **Stage 7** — Codex built the real customer and Admin journeys, added component and browser tests, and captured responsive screens from the API-backed app. [Frontend integration](docs/specifications/FRONTEND.md)
 - **Stage 8** — Codex reproduced task failures in Edge and component tests, refined search, session, booking and admin feedback, and captured before-and-after screens. [Stage 8 review](docs/specifications/STAGE_8_REVIEW.md)
+- **Stage 9** — Codex audited assessment coverage, reproduced and fixed the JSON charset and clean-checkout defects, and verified the production journeys and test reporting. [Stage 9 test report](docs/specifications/TEST_REPORT_2026-12-12.md)
 
 ### Reflection on workflow impact
 
