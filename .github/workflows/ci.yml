@@ -8,7 +8,9 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
+      E2E_PRODUCTION: "1"
       TEST_DATABASE_URL: postgresql://eventcraft@127.0.0.1:5432/eventcraft_test
     services:
       postgres:
@@ -32,11 +34,28 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run db:generate
+      - run: npm run db:migrate:test
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
-      - run: npm run db:migrate:test
-      - run: npm run test:db
+      - run: npm run format:check
+      - name: Backend tests and coverage
+        id: backend
+        run: npm run test:coverage -w backend
+      - name: Frontend tests and coverage
+        if: ${{ !cancelled() && (success() || steps.backend.outcome == 'failure') }}
+        run: npm run test:coverage -w frontend
+      - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
-      - run: npm run build
+      - name: Upload test results and coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-evidence
+          path: |
+            coverage/backend/
+            coverage/frontend/
+            test-results/playwright.xml
+            playwright-report/
+          retention-days: 7
+          if-no-files-found: warn

@@ -23,7 +23,11 @@ export default defineConfig(({ mode }) => {
       strictPort: true,
       proxy: { "/api": target.data },
     },
-    preview: { host: "127.0.0.1", strictPort: true },
+    preview: {
+      host: "127.0.0.1",
+      strictPort: true,
+      proxy: { "/api": target.data },
+    },
     test: { environment: "jsdom" },
   };
 });

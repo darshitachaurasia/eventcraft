@@ -38,7 +38,7 @@ The backend validates the database URL, JWT secret, host, and port at startup. V
 | `npm run preview:frontend` | Preview the built SPA locally after building                              |
 | `npm run test:e2e`         | Run both browser journeys against the isolated PostgreSQL database        |
 
-For the browser suite, install Chromium with `npx playwright install chromium`. Export the local `TEST_DATABASE_URL` in the shell, run `npm run db:migrate:test`, then `npm run test:e2e` from the root. Playwright starts dedicated API and Vite processes on ports 3100 and 5174. Set `PLAYWRIGHT_CHANNEL=msedge` to use installed Edge. Set `E2E_SCREENSHOTS_DIR` to a directory to capture the review screens. GitHub Actions includes both browser journeys alongside the Vitest suites and builds. [Frontend integration and screenshots](docs/specifications/FRONTEND.md)
+For the browser suite, install Chromium with `npx playwright install chromium`. Export the local `TEST_DATABASE_URL` in the shell, run `npm run db:migrate:test`, then `npm run test:e2e` from the root. Playwright starts dedicated API and Vite processes on ports 43100 and 45174. Set `PLAYWRIGHT_CHANNEL=msedge` to use installed Edge. Set `E2E_SCREENSHOTS_DIR` to a directory to capture the review screens. To test the compiled app, run `npm run build` and set `E2E_PRODUCTION=1` before running Playwright. GitHub Actions uses this mode. Run `npm run test:coverage -w backend` and `npm run test:coverage -w frontend` for HTML coverage and JUnit results under `coverage/`. The backend command includes the PostgreSQL suite and needs the migrated test database. [Frontend integration and screenshots](docs/specifications/FRONTEND.md)
 
 ## PostgreSQL setup
 

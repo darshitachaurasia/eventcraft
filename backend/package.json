@@ -13,7 +13,8 @@
     "db:migrate:test": "node --env-file-if-exists=.env prisma/local-migrate.ts test",
     "db:seed": "node --env-file-if-exists=.env prisma/seed.ts",
     "db:reset:dev": "node --env-file-if-exists=.env prisma/local-migrate.ts reset-dev",
-    "build": "tsc -p tsconfig.build.json"
+    "build": "tsc -p tsconfig.build.json",
+    "test:coverage": "vitest run --coverage --coverage.include=\"src/**\" --coverage.reporter=text-summary --coverage.reporter=html --coverage.reporter=json-summary --coverage.reportsDirectory=../coverage/backend --reporter=default --reporter=junit --outputFile.junit=../coverage/backend/junit.xml"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
