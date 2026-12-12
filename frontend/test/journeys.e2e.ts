@@ -61,6 +61,14 @@ test("register, sign in, discover, book multiple tickets and cancel", async ({
     );
     await page.goto("/events");
     await expect(page).toHaveURL(/\/login$/);
+    await page.keyboard.press("Tab");
+    await expect(
+      page.getByRole("link", { name: "Skip to content" }),
+    ).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("main")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByLabel("Email", { exact: true })).toBeFocused();
     await page.getByRole("link", { name: /Create an account/ }).click();
     await fillCredentials(page, fixture.email, fixture.password);
     await page.getByRole("button", { name: "Create an account" }).click();
@@ -92,6 +100,12 @@ test("register, sign in, discover, book multiple tickets and cancel", async ({
     await expect(
       page.getByRole("dialog").getByLabel("Ticket quantity"),
     ).toBeFocused();
+    await page
+      .getByRole("link", { name: "My bookings", includeHidden: true })
+      .focus();
+    await expect(
+      page.getByRole("dialog").getByLabel("Ticket quantity"),
+    ).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(
       page.getByRole("dialog").getByRole("button", { name: "Close" }),
@@ -102,7 +116,30 @@ test("register, sign in, discover, book multiple tickets and cancel", async ({
     const modal = page.getByRole("dialog", { name: "Book Evening Jazz" });
     await modal.getByLabel("Ticket quantity").fill("2");
     await expect(modal.getByText("₹1,000.00", { exact: true })).toBeVisible();
-    await modal.getByRole("button", { name: "Confirm booking" }).click();
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      "**/api/events/*/book",
+      async (route) => {
+        await pending;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    const confirm = modal.getByRole("button", { name: "Confirm booking" });
+    await confirm.click();
+    try {
+      await expect(confirm).toBeDisabled();
+      await expect(confirm).toHaveAttribute("aria-busy", "true");
+      await expect(confirm.locator(".ec-spinner")).toHaveCSS(
+        "animation-name",
+        "none",
+      );
+    } finally {
+      release();
+    }
     await expect(page.getByText("2 tickets booked.")).toBeVisible();
     await expect(card.getByText("10 seats left")).toBeVisible();
     await page.getByRole("link", { name: "My bookings", exact: true }).click();
@@ -202,6 +239,9 @@ test("admin creates, edits, adds seats and deletes an eligible event", async ({
     ).toBeVisible();
     await card.getByRole("button", { name: "Add seats" }).click();
     const dialog = page.getByRole("dialog");
+    await expect(
+      dialog.getByText("City Jazz Encore has 8 seats available."),
+    ).toBeVisible();
     await dialog.getByLabel("Seats to add").fill("5");
     await dialog.getByRole("button", { name: "Save seats" }).click();
     await expect(
@@ -247,6 +287,7 @@ test("recovers from an empty catalogue, lost inventory, lost connectivity and ex
     const authorization = {
       Authorization: `Bearer ${(await login.json()).accessToken}`,
     };
+    await page.clock.install();
     await page.goto("/events");
     await fillCredentials(page, customer.email, customer.password);
     await page.getByRole("button", { name: "Sign in" }).click();
@@ -279,7 +320,13 @@ test("recovers from an empty catalogue, lost inventory, lost connectivity and ex
         })
       ).status(),
     ).toBe(201);
+    const lostSeat = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(`/api/events/${event.id}/book`) &&
+        response.request().method() === "POST",
+    );
     await dialog.getByRole("button", { name: "Confirm booking" }).click();
+    expect((await lostSeat).status()).toBe(409);
     await expect(dialog.getByRole("alert")).toHaveText(/seats|availability/i);
     await expect(
       dialog.getByRole("button", { name: "Confirm booking" }),
@@ -364,7 +411,34 @@ test("recovers from an empty catalogue, lost inventory, lost connectivity and ex
       ).rows,
     ).toEqual([{ available_seats: 1 }]);
 
-    await page.clock.install();
+    await page.getByRole("link", { name: "Events", exact: true }).click();
+    await book.click();
+    let purchaseStatus: number | undefined;
+    await page.route(
+      "**/api/events/*/book",
+      async (route) => {
+        const response = await route.fetch();
+        purchaseStatus = response.status();
+        await route.abort("connectionreset");
+      },
+      { times: 1 },
+    );
+    await dialog.getByRole("button", { name: "Confirm booking" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText(
+      /could not confirm the outcome/i,
+    );
+    expect(purchaseStatus).toBe(201);
+    await dialog.getByRole("link", { name: "Check My bookings" }).click();
+    await expect(page.getByText("Confirmed", { exact: true })).toBeVisible();
+    expect(
+      (
+        await db.query(
+          "SELECT e.available_seats, COUNT(b.id)::int AS bookings FROM events e JOIN bookings b ON b.event_id=e.id WHERE e.id=$1 GROUP BY e.id",
+          [event.id],
+        )
+      ).rows,
+    ).toEqual([{ available_seats: 0, bookings: 2 }]);
+
     await page.clock.fastForward(16 * 60 * 1000);
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByText(/your session ended/i)).toBeVisible();

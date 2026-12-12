@@ -121,6 +121,7 @@ Domain work follows routes → controllers → services → repositories → Pri
 - **Stage 5** — Codex implemented purchases, seat additions, private booking history, and cancellation. Coordinated PostgreSQL tests checked lock ordering, inventory reconciliation, and rollback. [Booking API and verification](docs/specifications/BOOKINGS.md)
 - **Stage 6** — Codex compared the supplied visual references, authored original SVG illustrations and accessible UI primitives, measured contrast, and verified the development preview. [Design system and review](design/guidelines/DESIGN_SYSTEM.md#9-stage-6-reference-observations)
 - **Stage 7** — Codex built the real customer and Admin journeys, added component and browser tests, and captured responsive screens from the API-backed app. [Frontend integration](docs/specifications/FRONTEND.md)
+- **Stage 8** — Codex reproduced task failures in Edge and component tests, refined search, session, booking and admin feedback, and captured before-and-after screens. [Stage 8 review](docs/specifications/STAGE_8_REVIEW.md)
 
 ### Reflection on workflow impact
 
@@ -128,4 +129,4 @@ AI assistance helped turn assessment requirements into acceptance tests, impleme
 
 ### Original session evidence and co-authorship
 
-The [session index](prompts/INDEX.md) tracks original history and pending evidence. Stage 1 onward, the Codex commits carry the assessment's co-author trailer. The existing Stage 0 commit `7c0d252` records the initial work without a co-author trailer.
+The [session index](prompts/INDEX.md) tracks original history and pending evidence. Codex-created commits from Stage 1 onward use the assessment's trailer. The existing Stage 0 commit `7c0d252` and the intervening commit `a698a87` that contains Stage 8 work lack the trailer. Both are preserved in the original history.
