@@ -106,5 +106,5 @@ The owner confirmed Git was configured and authorized Stage 1, explicitly approv
 AI assistance helped turn requirements into testable slices and review notes. The tests corrected two Stage 4 implementation errors: a valid minute-precision timestamp initially failed, and malformed URL encoding initially returned a server error. Stage 9 also reproduced and corrected the unsupported JSON charset response and a Windows clean-checkout formatting failure.
 
 ### Original session evidence and co-authorship
-
+npm run dev:backend
 The [session index](prompts/INDEX.md) tracks original history and pending evidence. Codex-created commits from Stage 1 onward use the assessment's trailer. The existing Stage 0 commit `7c0d252` and the intervening commit `a698a87` that contains Stage 8 work lack the trailer. Both are preserved in the original history.
