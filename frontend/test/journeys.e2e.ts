@@ -286,13 +286,22 @@ test("recovers from an empty catalogue, lost inventory, lost connectivity and ex
     ).toBeDisabled();
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(page.getByRole("button", { name: "Sold out" })).toBeDisabled();
-    expect(
-      (
-        await request.delete(`/api/events/${event.id}`, {
-          headers: authorization,
-        })
-      ).status(),
-    ).toBe(409);
+    const admin = await context.newPage();
+    await admin.goto("/admin");
+    await fillCredentials(admin, rival.email, rival.password);
+    await admin.getByRole("button", { name: "Sign in" }).click();
+    const managed = admin
+      .getByRole("article")
+      .filter({ hasText: customer.code });
+    await managed.getByRole("button", { name: "Delete", exact: true }).click();
+    const deletion = admin.getByRole("dialog", {
+      name: "Delete Final Seat Jazz?",
+    });
+    await deletion.getByRole("button", { name: "Delete event" }).click();
+    await expect(deletion.getByRole("alert")).toHaveText(/booking history/i);
+    await deletion.getByRole("button", { name: "Close" }).click();
+    await expect(managed).toBeVisible();
+    await admin.close();
     expect(
       (
         await request.post(`/api/events/${event.id}/add-seats`, {
@@ -302,8 +311,40 @@ test("recovers from an empty catalogue, lost inventory, lost connectivity and ex
       ).ok(),
     ).toBe(true);
 
+    let respond!: () => void;
+    const delayed = new Promise<void>((resolve) => {
+      respond = resolve;
+    });
+    await page.route(
+      "**/api/events/search?*",
+      async (route) => {
+        await delayed;
+        await route.fulfill({
+          status: 503,
+          json: {
+            error: {
+              code: "UNAVAILABLE",
+              message: "Events are temporarily unavailable.",
+            },
+          },
+        });
+      },
+      { times: 1 },
+    );
     await page.getByLabel("Name", { exact: true }).fill("Final Seat");
     await page.getByRole("button", { name: "Apply filters" }).click();
+    try {
+      await expect(page.getByRole("status")).toHaveText(/loading events/i);
+    } finally {
+      respond();
+    }
+    await expect(page.getByRole("alert")).toHaveText(
+      /events are temporarily unavailable/i,
+    );
+    await expect(page.getByLabel("Name", { exact: true })).toHaveValue(
+      "Final Seat",
+    );
+    await page.getByRole("button", { name: "Retry loading" }).click();
     await book.click();
     await context.setOffline(true);
     await dialog.getByRole("button", { name: "Confirm booking" }).click();

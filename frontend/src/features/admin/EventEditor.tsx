@@ -23,11 +23,13 @@ function istInput(iso: string) {
 export function EventEditor({
   event,
   busy,
+  saveError,
   onSave,
   onClose,
 }: {
   event?: EventRecord;
   busy: boolean;
+  saveError?: string;
   onSave: (body: EventWrite) => void;
   onClose: () => void;
 }) {
@@ -51,10 +53,23 @@ export function EventEditor({
         },
   );
   const [seats, setSeats] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{
+    field: keyof EventDetails | "seats";
+    message: string;
+  }>();
+
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
+    const form = e.currentTarget;
+    function invalidate(
+      field: NonNullable<typeof error>["field"],
+      message: string,
+    ) {
+      setError({ field, message });
+      const input = form.elements.namedItem(field);
+      if (input instanceof HTMLInputElement) input.focus();
+    }
     const details = {
       code: draft.code.trim(),
       name: draft.name.trim(),
@@ -65,31 +80,40 @@ export function EventEditor({
     };
     if (
       !/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(details.code) ||
-      details.code.length > 32 ||
-      [details.name, details.venue, details.category].some(
-        (value) => !value || value.length > 160,
-      )
+      details.code.length > 32
     ) {
-      setError("Enter a valid event code, name, venue and category.");
-      return;
+      return invalidate(
+        "code",
+        "Enter up to 32 letters, numbers or hyphen-separated groups.",
+      );
+    }
+    for (const field of ["name", "venue", "category"] as const) {
+      if (!details[field] || details[field].length > 160)
+        return invalidate(
+          field,
+          `Enter a ${field} between 1 and 160 characters.`,
+        );
     }
     if (!/^(?:0|[1-9][0-9]{0,9})(?:\.[0-9]{1,2})?$/.test(details.ticketPrice)) {
-      setError("Enter a non-negative price with up to two decimal places.");
-      return;
+      return invalidate(
+        "ticketPrice",
+        "Enter a non-negative price with up to two decimal places.",
+      );
     }
     const instant = Date.parse(details.startsAt);
     if (
       !Number.isFinite(instant) ||
       (instant <= Date.now() && instant !== Date.parse(event?.startsAt ?? ""))
     ) {
-      setError("Choose a future start date and time.");
-      return;
+      return invalidate("startsAt", "Choose a future start date and time.");
     }
     if (!event && (!/^[0-9]+$/.test(seats) || Number(seats) > integerLimit)) {
-      setError("Enter an initial seat count from 0 to 2,147,483,647.");
-      return;
+      return invalidate(
+        "seats",
+        "Enter an initial seat count from 0 to 2,147,483,647.",
+      );
     }
-    setError("");
+    setError(undefined);
     onSave(event ? details : { ...details, availableSeats: Number(seats) });
   }
   return (
@@ -102,6 +126,8 @@ export function EventEditor({
       {fields.map(([field, label]) => (
         <TextField
           key={field}
+          name={field}
+          error={error?.field === field ? error.message : undefined}
           label={label}
           type={field === "startsAt" ? "datetime-local" : "text"}
           step={field === "startsAt" ? "0.001" : undefined}
@@ -109,14 +135,17 @@ export function EventEditor({
           required
           disabled={busy}
           value={draft[field]}
-          onChange={(e) =>
-            setDraft({ ...draft, [field]: e.currentTarget.value })
-          }
+          onChange={(e) => {
+            if (error?.field === field) setError(undefined);
+            setDraft({ ...draft, [field]: e.currentTarget.value });
+          }}
         />
       ))}
       {!event && (
         <TextField
           label="Initial seats"
+          name="seats"
+          error={error?.field === "seats" ? error.message : undefined}
           type="number"
           min={0}
           max={integerLimit}
@@ -124,10 +153,13 @@ export function EventEditor({
           required
           disabled={busy}
           value={seats}
-          onChange={(e) => setSeats(e.currentTarget.value)}
+          onChange={(e) => {
+            if (error?.field === "seats") setError(undefined);
+            setSeats(e.currentTarget.value);
+          }}
         />
       )}
-      {error && <Feedback tone="error">{error}</Feedback>}
+      {saveError && <Feedback tone="error">{saveError}</Feedback>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" pending={busy}>
           {event ? "Save changes" : "Create event"}

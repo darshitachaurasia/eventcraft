@@ -19,8 +19,9 @@ export function App() {
     () =>
       new QueryClient({
         defaultOptions: {
-          queries: { retry: false },
-          mutations: { retry: false },
+          queries: { retry: false, networkMode: "always" },
+          // A user action must report failure rather than wait to submit on reconnect.
+          mutations: { retry: false, networkMode: "always" },
         },
       }),
   );

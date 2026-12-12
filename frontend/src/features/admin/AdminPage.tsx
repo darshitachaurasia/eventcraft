@@ -106,14 +106,19 @@ export function AdminPage() {
         </p>
       </section>
       {notice && <Feedback tone="success">{notice}</Feedback>}
-      {save.error && !dialog && (
-        <Feedback tone="error">{errorMessage(save.error)}</Feedback>
-      )}
       <div className="grid items-start gap-5 lg:grid-cols-2">
         <EventEditor
           key={editing?.id ?? version}
           event={editing}
           busy={save.isPending}
+          saveError={
+            save.error &&
+            !dialog &&
+            (save.variables?.kind === "create" ||
+              save.variables?.kind === "edit")
+              ? errorMessage(save.error)
+              : undefined
+          }
           onSave={(body) =>
             submit(
               editing
@@ -188,15 +193,19 @@ export function AdminPage() {
       <Modal
         open={dialog !== undefined}
         busy={save.isPending}
-        title={dialog?.kind === "delete" ? "Delete event?" : "Add seats"}
+        title={
+          dialog?.kind === "delete"
+            ? `Delete ${dialog.event.name}?`
+            : "Add seats"
+        }
         onClose={() => setDialog(undefined)}
       >
         <form className="mt-4 grid gap-4" onSubmit={submitDialog} noValidate>
           {dialog && (
             <p>
-              {dialog.event.name}
-              {dialog.kind === "delete" &&
-                " can be deleted if it has no booking history."}
+              {dialog.kind === "delete"
+                ? "Only events without booking history can be deleted."
+                : `${dialog.event.name} has ${query.data?.events.find(({ id }) => id === dialog.event.id)?.availableSeats ?? dialog.event.availableSeats} seats available.`}
             </p>
           )}
           {dialog?.kind === "seats" && (

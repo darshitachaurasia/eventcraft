@@ -131,7 +131,9 @@ export function BookingsPage() {
       )}
       <Modal
         open={selected !== null}
-        title="Cancel this booking?"
+        title={
+          item ? `Cancel booking for ${item.event.name}?` : "Cancel booking?"
+        }
         busy={cancellation.isPending}
         onClose={() => setSelected(null)}
       >

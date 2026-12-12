@@ -34,7 +34,7 @@ export function TextField({
       />
       {hint && <small id={`${fieldId}-hint`}>{hint}</small>}
       {error && (
-        <small className="ec-field-error" id={`${fieldId}-error`}>
+        <small className="ec-field-error" id={`${fieldId}-error`} role="alert">
           {error}
         </small>
       )}
