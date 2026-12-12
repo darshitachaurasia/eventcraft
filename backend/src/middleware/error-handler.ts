@@ -35,6 +35,15 @@ export const errorHandler: ErrorRequestHandler = (
     });
     return;
   }
+  if (type === "charset.unsupported") {
+    res.status(415).json({
+      error: {
+        code: "UNSUPPORTED_MEDIA_TYPE",
+        message: "The JSON character encoding is not supported.",
+      },
+    });
+    return;
+  }
   if (type === "entity.too.large") {
     res.status(413).json({
       error: {
