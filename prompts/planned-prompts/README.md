@@ -1,3 +1,3 @@
-# Planned development prompts
+# Structured development prompts
 
-Save a Markdown file here when preparing a prompt for a development phase. Include the phase objective, relevant assessment and repository references, scope, expected deliverables, and verification steps. Once the prompt is used, record the corresponding AI session in the [session index](../INDEX.md) with its original history in [raw/](../raw/).
+These stage briefs guide development and review. Stage 0 through Stage 7 are structured briefs based on the instructions supplied for those stages. Stage 8 and Stage 9 preserve their task prompts, and Stage 10 is a structured submission brief. The original conversation evidence is tracked separately in [the session index](../INDEX.md).
