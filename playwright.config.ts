@@ -26,7 +26,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "npm run dev:backend",
+      command: "node --env-file-if-exists=backend/.env backend/src/server.ts",
       url: `${backend}/api/health`,
       reuseExistingServer: false,
       env: {

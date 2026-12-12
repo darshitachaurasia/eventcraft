@@ -16,7 +16,7 @@ function destination(value: unknown, role: User["role"]) {
 }
 
 export function AuthPage({ register = false }: { register?: boolean }) {
-  const { begin, session } = useSession();
+  const { begin, session, expired } = useSession();
   const location = useLocation();
   const navigate = useNavigate();
   const from: unknown = location.state?.from;
@@ -86,6 +86,12 @@ export function AuthPage({ register = false }: { register?: boolean }) {
   return (
     <section className="mx-auto grid max-w-lg gap-5 rounded-card border border-divider bg-surface p-6 sm:p-8">
       <h1>{title}</h1>
+      {!register && expired && (
+        <p role="status">
+          Your session ended. Sign in again to continue. If you were confirming
+          a booking, check My bookings before trying again.
+        </p>
+      )}
       {location.state?.registered && (
         <Feedback tone="success">
           Account created. Sign in to continue.

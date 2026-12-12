@@ -14,12 +14,21 @@ import {
   hasStarted,
   priceLabel,
 } from "../../utils/presentation";
+import { useSession } from "../auth/session";
 import { EventCard } from "./EventCard";
 import { filterFields, useEvents, type EventFilters } from "./events-api";
 
 export function EventsPage() {
-  const [draft, setDraft] = useState<EventFilters>({});
-  const [filters, setFilters] = useState<EventFilters>({});
+  const { eventFilters: filters, setEventFilters: setFilters } = useSession();
+  const [draft, setDraft] = useState<EventFilters>(filters);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const hasFilters = Object.keys(filters).length > 0;
+
+  function clearFilters() {
+    setDraft({});
+    setFilters({});
+    nameInput.current?.focus();
+  }
   const [selected, setSelected] = useState<string | null>(null);
   const [quantity, setQuantity] = useState("1");
   const [receipt, setReceipt] = useState<{
@@ -87,13 +96,19 @@ export function EventsPage() {
         aria-label="Event filters"
         onSubmit={(e) => {
           e.preventDefault();
-          setFilters(draft);
+          const applied: EventFilters = {};
+          for (const [field] of filterFields) {
+            const value = draft[field]?.trim();
+            if (value) applied[field] = value;
+          }
+          setFilters(applied);
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filterFields.map(([key, label, type]) => (
             <TextField
               key={key}
+              ref={key === "name" ? nameInput : undefined}
               label={label}
               type={type}
               inputMode={key.endsWith("Price") ? "decimal" : undefined}
@@ -106,13 +121,7 @@ export function EventsPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button type="submit">Apply filters</Button>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setDraft({});
-              setFilters({});
-            }}
-          >
+          <Button variant="secondary" onClick={clearFilters}>
             Clear filters
           </Button>
         </div>
@@ -139,9 +148,22 @@ export function EventsPage() {
           </Button>
         </Feedback>
       ) : events.length === 0 ? (
-        <EmptyState title="No matching events">
-          Try clearing your filters.
-        </EmptyState>
+        hasFilters ? (
+          <EmptyState
+            title="No matching events"
+            action={
+              <Button variant="secondary" onClick={clearFilters}>
+                Reset search
+              </Button>
+            }
+          >
+            No events match the applied filters.
+          </EmptyState>
+        ) : (
+          <EmptyState title="No upcoming events">
+            Check back for new events.
+          </EmptyState>
+        )
       ) : (
         <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {events.map((item) => (

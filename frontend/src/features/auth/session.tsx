@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import type { EventFilters } from "../events/events-api";
 import { ApiError, api } from "../../services/api";
 
 export interface User {
@@ -24,6 +25,9 @@ export interface LoginResult {
 type Session = { user: User; token: string; expiresAt: number; scope: number };
 type SessionValue = {
   session: Session | null;
+  expired: boolean;
+  eventFilters: EventFilters;
+  setEventFilters: (filters: EventFilters) => void;
   begin: (result: LoginResult) => void;
   end: () => void;
   expire: (token: string) => void;
@@ -33,6 +37,8 @@ const SessionContext = createContext<SessionValue | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
+  const [expired, setExpired] = useState(false);
+  const [eventFilters, setEventFilters] = useState<EventFilters>({});
   const active = useRef<string | null>(null);
   const generation = useRef(0);
 
@@ -40,16 +46,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     active.current = null;
     client.clear();
     setSession(null);
+    setExpired(false);
+    setEventFilters({});
   }, [client]);
 
   const expire = useCallback(
     (token: string) => {
-      if (token === active.current) end();
+      if (token === active.current) {
+        end();
+        setExpired(true);
+      }
     },
     [end],
   );
 
   function begin(result: LoginResult) {
+    setExpired(false);
+    setEventFilters({});
     client.clear();
     active.current = result.accessToken;
     setSession({
@@ -79,7 +92,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [session, expire]);
 
   return (
-    <SessionContext value={{ session, begin, end, expire }}>
+    <SessionContext
+      value={{
+        session,
+        expired,
+        eventFilters,
+        setEventFilters,
+        begin,
+        end,
+        expire,
+      }}
+    >
       {children}
     </SessionContext>
   );
