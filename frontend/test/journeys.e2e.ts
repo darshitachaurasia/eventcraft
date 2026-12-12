@@ -17,7 +17,10 @@ async function capture(page: Page, name: string, width: number) {
   const directory = process.env.E2E_SCREENSHOTS_DIR;
   if (directory)
     await page.screenshot({
-      path: join(directory, `stage-7-${name}.png`),
+      path: join(
+        directory,
+        `${process.env.E2E_SCREENSHOT_PREFIX ?? "stage-7"}-${name}.png`,
+      ),
       fullPage: true,
     });
 }
@@ -32,14 +35,14 @@ function data(label: string) {
   };
 }
 
-async function removeFixture(db: Client, code: string, email: string) {
+async function removeFixture(db: Client, code: string, ...emails: string[]) {
   try {
     await db.query(
       "DELETE FROM bookings WHERE event_id IN (SELECT id FROM events WHERE code = $1)",
       [code],
     );
     await db.query("DELETE FROM events WHERE code = $1", [code]);
-    await db.query("DELETE FROM users WHERE email = $1", [email]);
+    await db.query("DELETE FROM users WHERE email = ANY($1)", [emails]);
   } finally {
     await db.end();
   }
@@ -80,7 +83,22 @@ test("register, sign in, discover, book multiple tickets and cancel", async ({
     await expect(card).toBeVisible();
     await capture(page, "discovery-mobile", 375);
     await capture(page, "discovery-desktop", 1440);
-    await card.getByRole("button", { name: "Book tickets" }).click();
+    const book = card.getByRole("button", { name: "Book tickets" });
+    await book.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(book).toHaveCSS("outline-style", "solid");
+    await page.keyboard.press("Enter");
+    await expect(
+      page.getByRole("dialog").getByLabel("Ticket quantity"),
+    ).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(
+      page.getByRole("dialog").getByRole("button", { name: "Close" }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(book).toBeFocused();
+    await page.keyboard.press("Enter");
     const modal = page.getByRole("dialog", { name: "Book Evening Jazz" });
     await modal.getByLabel("Ticket quantity").fill("2");
     await expect(modal.getByText("₹1,000.00", { exact: true })).toBeVisible();
@@ -92,6 +110,9 @@ test("register, sign in, discover, book multiple tickets and cancel", async ({
     await expect(page.getByText("₹1,000.00", { exact: true })).toBeVisible();
     await capture(page, "bookings-tablet", 768);
     await page.getByRole("button", { name: "Cancel booking" }).click();
+    await expect(
+      page.getByRole("dialog", { name: "Cancel booking for Evening Jazz?" }),
+    ).toBeVisible();
     await page
       .getByRole("dialog")
       .getByRole("button", { name: "Confirm cancellation" })
@@ -112,6 +133,8 @@ test("register, sign in, discover, book multiple tickets and cancel", async ({
         status: "CANCELLED",
       },
     ]);
+    await page.getByRole("link", { name: "Events", exact: true }).click();
+    await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Jazz");
     await page.reload();
     await expect(page).toHaveURL(/\/login$/);
   } finally {
@@ -153,6 +176,17 @@ test("admin creates, edits, adds seats and deletes an eligible event", async ({
       );
     await page.getByLabel("Ticket price (₹)").fill("500.00");
     await page.getByLabel("Initial seats").fill("8");
+    const price = page.getByLabel(/Ticket price/);
+    await price.fill("-1");
+    await page.getByRole("button", { name: "Create event" }).click();
+    await expect(page.getByText(/enter a non-negative price/i)).toBeVisible();
+    await capture(page, "admin-validation", 375);
+    await expect(price).toHaveAccessibleDescription(
+      /enter a non-negative price/i,
+    );
+    await expect(price).toBeFocused();
+    await expect(page.getByLabel("Event code")).toHaveValue(fixture.code);
+    await price.fill("500");
     await page.getByRole("button", { name: "Create event" }).click();
     const card = page.getByRole("article").filter({ hasText: fixture.code });
     await expect(
@@ -184,5 +218,120 @@ test("admin creates, edits, adds seats and deletes an eligible event", async ({
     ).toBe(0);
   } finally {
     await removeFixture(db, fixture.code, fixture.email);
+  }
+});
+
+test("recovers from an empty catalogue, lost inventory, lost connectivity and expiry", async ({
+  page,
+  context,
+  request,
+}) => {
+  const customer = data("RECOVERY");
+  const rival = data("RIVAL");
+  const db = new Client({ connectionString: process.env.TEST_DATABASE_URL });
+  await db.connect();
+  try {
+    for (const fixture of [customer, rival]) {
+      const created = await request.post("/api/auth/register", {
+        data: { email: fixture.email, password: fixture.password },
+      });
+      expect(created.status()).toBe(201);
+    }
+    await db.query("UPDATE users SET role='ADMIN' WHERE email=$1", [
+      rival.email,
+    ]);
+    const login = await request.post("/api/auth/login", {
+      data: { email: rival.email, password: rival.password },
+    });
+    expect(login.ok()).toBe(true);
+    const authorization = {
+      Authorization: `Bearer ${(await login.json()).accessToken}`,
+    };
+    await page.goto("/events");
+    await fillCredentials(page, customer.email, customer.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(
+      page.getByRole("heading", { name: "No upcoming events" }),
+    ).toBeVisible();
+
+    const event = (
+      await db.query<{ id: string }>(
+        "INSERT INTO events (code,name,venue,category,starts_at,ticket_price,available_seats) VALUES ($1,'Final Seat Jazz','River Hall','Concert',$2,500,1) RETURNING id",
+        [customer.code, customer.start],
+      )
+    ).rows[0]!;
+    await page.getByLabel("Name", { exact: true }).fill("No result");
+    await page.getByRole("button", { name: "Apply filters" }).click();
+    await expect(
+      page.getByRole("heading", { name: "No matching events" }),
+    ).toBeVisible();
+    await capture(page, "no-matches", 375);
+    await page.getByRole("button", { name: "Reset search" }).click();
+    await expect(page.getByLabel("Name", { exact: true })).toBeFocused();
+    const book = page.getByRole("button", { name: "Book tickets" });
+    await book.click();
+    const dialog = page.getByRole("dialog");
+    expect(
+      (
+        await request.post(`/api/events/${event.id}/book`, {
+          headers: authorization,
+          data: { tickets: 1 },
+        })
+      ).status(),
+    ).toBe(201);
+    await dialog.getByRole("button", { name: "Confirm booking" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText(/seats|availability/i);
+    await expect(
+      dialog.getByRole("button", { name: "Confirm booking" }),
+    ).toBeDisabled();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("button", { name: "Sold out" })).toBeDisabled();
+    expect(
+      (
+        await request.delete(`/api/events/${event.id}`, {
+          headers: authorization,
+        })
+      ).status(),
+    ).toBe(409);
+    expect(
+      (
+        await request.post(`/api/events/${event.id}/add-seats`, {
+          headers: authorization,
+          data: { seats: 1 },
+        })
+      ).ok(),
+    ).toBe(true);
+
+    await page.getByLabel("Name", { exact: true }).fill("Final Seat");
+    await page.getByRole("button", { name: "Apply filters" }).click();
+    await book.click();
+    await context.setOffline(true);
+    await dialog.getByRole("button", { name: "Confirm booking" }).click();
+    await expect(dialog.getByRole("alert")).toHaveText(
+      /could not confirm the outcome/i,
+    );
+    await context.setOffline(false);
+    await dialog.getByRole("link", { name: "Check My bookings" }).click();
+    await expect(
+      page.getByRole("heading", { name: "No bookings yet" }),
+    ).toBeVisible();
+    expect(
+      (
+        await db.query("SELECT available_seats FROM events WHERE id=$1", [
+          event.id,
+        ])
+      ).rows,
+    ).toEqual([{ available_seats: 1 }]);
+
+    await page.clock.install();
+    await page.clock.fastForward(16 * 60 * 1000);
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByText(/your session ended/i)).toBeVisible();
+    await fillCredentials(page, customer.email, customer.password);
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/bookings$/);
+  } finally {
+    await context.setOffline(false);
+    await removeFixture(db, customer.code, customer.email, rival.email);
   }
 });

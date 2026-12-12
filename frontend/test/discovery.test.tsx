@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import {
   cleanup,
   fireEvent,
@@ -36,6 +37,7 @@ const fixture = {
 };
 afterEach(() => {
   cleanup();
+  onlineManager.setOnline(true);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
@@ -194,4 +196,19 @@ it("disables booking when the open page reaches the event start", async () => {
   expect(
     await screen.findByRole("button", { name: "Event started" }),
   ).toHaveProperty("disabled", true);
+});
+
+it("reports an offline purchase immediately instead of queuing it for reconnect", async () => {
+  const fetcher = await discover();
+  fireEvent.click(screen.getByRole("button", { name: "Book tickets" }));
+  onlineManager.setOnline(false);
+  const dialog = screen.getByRole("dialog");
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Confirm booking" }),
+  );
+  await within(dialog).findByText(/could not confirm the outcome/i);
+  onlineManager.setOnline(true);
+  expect(
+    fetcher.mock.calls.filter(([path]) => path.endsWith("/book")),
+  ).toHaveLength(1);
 });
