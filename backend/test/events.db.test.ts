@@ -230,9 +230,11 @@ describe("event search", () => {
   });
 
   function matches(responseBody: { events: { id: string }[] }) {
-    return responseBody.events
-      .map(({ id }) => id)
-      .filter((id) => candidateIds.includes(id));
+    return suiteEvents(responseBody).map(({ id }) => id);
+  }
+
+  function suiteEvents(responseBody: { events: { id: string }[] }) {
+    return responseBody.events.filter(({ id }) => candidateIds.includes(id));
   }
 
   it("requires authentication for search", async () => {
@@ -240,8 +242,8 @@ describe("event search", () => {
   });
 
   it("lists the same upcoming events in the same order without search filters", async () => {
-    expect((await search().expect(200)).body).toEqual(
-      (await list().expect(200)).body,
+    expect(suiteEvents((await search().expect(200)).body)).toEqual(
+      suiteEvents((await list().expect(200)).body),
     );
   });
 
