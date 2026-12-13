@@ -4,8 +4,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { Client } from "pg";
 
 async function fillCredentials(page: Page, email: string, password: string) {
-  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
+  const emailField = page.getByLabel("Email", { exact: true });
+  await emailField.fill(email);
+  await expect(emailField).toHaveValue(email);
 }
 
 async function capture(page: Page, name: string, width: number) {
