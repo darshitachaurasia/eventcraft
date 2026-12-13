@@ -15,18 +15,24 @@ export default defineConfig(({ mode }) => {
     throw new Error("API_PROXY_TARGET must be an HTTP or HTTPS URL.");
   }
 
+  const apiProxy = {
+    target: target.data,
+    changeOrigin: true,
+    ws: true,
+  };
+
   return {
     plugins: [react(), tailwindcss()],
     server: {
       host: "127.0.0.1",
       port: 5173,
       strictPort: true,
-      proxy: { "/api": target.data },
+      proxy: { "/api": apiProxy },
     },
     preview: {
       host: "127.0.0.1",
       strictPort: true,
-      proxy: { "/api": target.data },
+      proxy: { "/api": apiProxy },
     },
     test: { environment: "jsdom" },
   };

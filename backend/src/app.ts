@@ -4,6 +4,7 @@ import { createAuthController } from "./controllers/auth.ts";
 import { createBookingController } from "./controllers/bookings.ts";
 import { createEventController } from "./controllers/events.ts";
 import { createAuthentication } from "./middleware/authentication.ts";
+import { createCorsMiddleware } from "./middleware/cors.ts";
 import { errorHandler } from "./middleware/error-handler.ts";
 import { createBookingRepository } from "./repositories/bookings.ts";
 import { createEventRepository } from "./repositories/events.ts";
@@ -20,11 +21,13 @@ interface AppDependencies {
   prisma: PrismaClient;
   jwtKey: Buffer;
   now?: () => Date;
+  corsOrigins?: readonly string[];
 }
 
 export function createApp(dependencies?: AppDependencies) {
   const app = express();
   app.disable("x-powered-by");
+  app.use(createCorsMiddleware(dependencies?.corsOrigins));
   app.use("/api", healthRouter);
   if (dependencies) {
     const users = createUserRepository(dependencies.prisma);
