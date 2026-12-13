@@ -4,10 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { Client } from "pg";
 
 async function fillCredentials(page: Page, email: string, password: string) {
+  await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
-  const emailField = page.getByLabel("Email", { exact: true });
-  await emailField.fill(email);
-  await expect(emailField).toHaveValue(email);
 }
 
 async function capture(page: Page, name: string, width: number) {
@@ -74,6 +72,10 @@ test("register, sign in, discover, book multiple tickets and cancel", async ({
     await page.keyboard.press("Tab");
     await expect(page.getByLabel("Email", { exact: true })).toBeFocused();
     await page.getByRole("link", { name: /Create an account/ }).click();
+    await expect(page).toHaveURL(/\/register$/);
+    await expect(
+      page.getByRole("heading", { name: "Create an account" }),
+    ).toBeVisible();
     await fillCredentials(page, fixture.email, fixture.password);
     await page.getByRole("button", { name: "Create an account" }).click();
     await expect(
